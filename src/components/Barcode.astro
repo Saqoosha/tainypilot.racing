@@ -1,0 +1,6 @@
+---
+import { bars } from "../lib/code128";
+interface Props { text: string }
+const { text } = Astro.props, b = bars(text);
+---
+<span class="barcode"><svg viewBox={`0 0 ${b.width} 10`} preserveAspectRatio="none" role="img" aria-label={text}><path d={b.d} /></svg><small aria-hidden="true">{text}</small></span>

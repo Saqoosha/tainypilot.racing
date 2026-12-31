@@ -1,0 +1,93 @@
+---
+// The build page of the obstacle set "cube61". It serves every course that uses this set.
+import Base from "../layouts/Base.astro";
+import Panel from "../components/Panel.astro";
+import Figure from "../components/Figure.astro";
+import Scan from "../components/Scan.astro";
+import CutLength from "../components/CutLength.astro";
+import { courses, sets } from "../lib/courses";
+import { LINKS, path, pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang }
+const { lang } = Astro.props, L = pick(lang), set = sets.find((s) => s.id === "cube61")!, mine = courses.filter((c) => c.obstacles === set.id).reverse();
+const tape: [string, string][] = [
+  [L("Edges", "辺"), L("Measure from the outside of one pipe to the inside of the opposite one. With equal pipes this is the distance between their centres: 61 cm on all 12 edges.", "片方のパイプの外側から、向かいのパイプの内側までを測ります。同じ太さのパイプなら、これが中心どうしの距離です。12辺すべてで 61 cm です。")],
+  [L("Diagonals", "対角線"), L("The two diagonals of each side must be equal. From centre to centre they are 86.3 cm.", "どの面も、2本の対角線が同じ長さになります。中心どうしで 86.3 cm です。")],
+];
+const f = (name: string, label: string) => `<a href="/files/${name}.stl" download aria-label="${label}">STL</a>`;
+---
+<Base lang={lang} page={set.page} title={L("How to build the 61 cm cube | tAInyPilot time attack", "61 cm キューブの作り方 | tAInyPilot タイムアタック")} description={L("The 61 cm (24 in) cube of pipes used in the tAInyPilot time attack: size, RaceGOW's way to build it, and our printed joints.", "tAInyPilot タイムアタックで使う、61 cm(24インチ)のパイプのキューブ。寸法、RaceGOW 式の作り方、3D プリント用ジョイントのデータです。")}>
+  <div class="grid">
+    <section class="panel lead w5">
+      <div class="body">
+        <p class="l">{L("12 pipes, 8 corners", "パイプ12本、角8個")}</p>
+        <h1 set:html={L(`How to build the 61 <span class="u">cm</span> cube`, `61 <span class="u">cm</span> キューブの作り方`)} />
+        <p>{set.rule[lang]}</p>
+        <p set:html={L(`The size is that of the smallest gate of <a href="${LINKS.racegowConcept}">RaceGOW</a>. If you have RaceGOW gates at home, you can use those pipes.`, `大きさは、<a href="${LINKS.racegowConcept}">RaceGOW</a> のいちばん小さいゲートと同じです。RaceGOW のゲートが家にあれば、そのパイプを使えます。`)} />
+        <p>{L("Courses with this cube:", "このキューブを使うコース:")} {mine.map((c, i) => <>{i > 0 && " / "}<a href={path(lang, `/time-attack/${c.id}/`)}>{c.name}</a></>)}</p>
+      </div>
+    </section>
+    <Panel n={1} id="size" title={L("The size", "寸法")} sub={L("サイズ", "SIZE")} class="w7" flush>
+      <Figure lang={lang} set={set}>
+        <p class="big"><b class="num">61</b><small>cm (24 in)</small></p>
+        <p>{L("Every edge, from pipe centre to pipe centre. Aim for 1 cm.", "すべての辺。パイプの中心どうしの長さです。誤差は 1 cm までを目標にします。")}</p>
+        <p>{L("Material, colour and thickness of the pipes are free. A is the side where you start.", "パイプの材料、色、太さは自由です。A がスタート側です。")}</p>
+      </Figure>
+    </Panel>
+
+    <Panel n={2} id="racegow" title={L("Build it like a RaceGOW gate", "RaceGOW 式で作る")} sub={L("ビルド", "BUILD")} class="w6">
+      <p set:html={L(`RaceGOW already shows how to build gates from PVC pipe. Follow <a href="${LINKS.racegowConcept}">RaceGOW's build guide</a> and <a href="${LINKS.racegowPvc}">its organiser's video about the pipe</a>. The tracks are on <a href="${LINKS.racegowTracks}">RaceGOW's track page</a>.`, `塩ビパイプのゲートの作り方は、RaceGOW が公開しています。<a href="${LINKS.racegowConcept}">RaceGOW の資料</a>と、<a href="${LINKS.racegowPvc}">主催者によるパイプの解説動画</a>を見てください。コースは <a href="${LINKS.racegowTracks}">RaceGOW のコース一覧</a>にあります。`)} />
+      <h3>{L("For the cube you need", "キューブに必要な部品")}</h3>
+      <ul class="checks">
+        <li><span>{L("Pipes of equal length", "同じ長さのパイプ")}</span><b class="yellow">12</b></li>
+        <li><span>{L("Three-way corner fittings", "3方コーナー継手")}</span><b class="yellow">8</b></li>
+      </ul>
+      <p set:html={L(`Three-way fittings for this pipe are easier to find online, for example at <a href="${LINKS.fittings}">the shop that sells the RaceGOW set</a>. A spirit level is nice to have, but we do not use one.`, `このパイプに合う3方継手は、ネットのほうが見つけやすいです。たとえば <a href="${LINKS.fittings}">RaceGOW 用セットの店</a>にあります。水準器はあると便利ですが、私たちは使っていません。`)} />
+      <p>{L("Fly in a closed room or a net, with nobody inside the flying area. About 3.5 x 3.5 m of floor is enough.", "閉めきった部屋かネットの中で飛ばします。飛ぶ範囲には、誰も入らないでください。床は約 3.5 x 3.5 m あれば足ります。")}</p>
+    </Panel>
+    <Panel n={3} id="cuts" title={L("Length of the pipes", "パイプの長さ")} sub={L("カット", "CUTS")} class="w6">
+      <CutLength lang={lang} />
+      <p set:html={L(`The fittings add length, so the pipes are shorter than 61 cm. In a corner fitting for the pipe RaceGOW recommends (26.7 mm outside, sold as 3/4 in Schedule 40), the pipe stops 14.3 mm (9/16 in) from the centre (<a href="${LINKS.spears}">Spears, part 413-007</a>). That gives 58.1 cm (22 7/8 in).`, `継手の分だけ長くなるので、パイプは 61 cm より短く切ります。RaceGOW がすすめるパイプ(外径 26.7 mm、3/4インチ Schedule 40)のコーナー継手では、パイプは中心から 14.3 mm(9/16インチ)の位置で止まります(<a href="${LINKS.spears}">Spears 413-007</a>)。この場合は 58.1 cm(22 7/8インチ)です。`)} />
+      <p>{L("This length is worked out from published sizes. We have not built this version. Other fittings can differ: join two of them with one pipe, measure from centre to centre, and take away the length of the pipe. Cut your pipes to 61 cm minus that difference.", "この長さは公開されている寸法からの計算で、私たちはこの版をまだ組んでいません。継手が違えば寸法も変わります。継手2個を1本のパイプでつなぎ、中心どうしの距離を測って、パイプの長さを引いてください。その差を 61 cm から引いた長さに切ります。")}</p>
+    </Panel>
+
+    <Panel n={4} id="check" title={L("Check with the tape", "メジャーで確認")} sub={L("チェック", "CHECK")} class="w12">
+      <div class="cols">
+        <ol class="tape">{tape.map(([t, x]) => <li><i class="box" aria-hidden="true"></i><p><b>{t}</b> {x}</p></li>)}</ol>
+        <p>{L("Push every pipe in to the stop. One pipe that is not fully in moves several corners. The shape matters more than the place: if your drone finds its position from the cube, one corner in the wrong place gives it a wrong position.", "パイプは奥まで差し込みます。1本でも浮いていると、いくつもの角がずれます。置き場所より、形の正確さが大事です。キューブを見て位置を求めるドローンでは、角が1つずれると位置も間違えます。")}</p>
+      </div>
+    </Panel>
+
+    <Panel n={5} id="ours" title={L("Option: our 3D-printed joints", "別の方法: 私たちの 3D プリント製ジョイント")} sub={L("ジョイント", "JOINTS")} class="w12" livery flush>
+      <div class="ours">
+        <Scan lang={lang} />
+        <div class="pad">
+          <p>{L("We used pipe that we already had and printed the eight joints ourselves. They join the pipes at normal right angles. Print the file as it is; it needs no supports.", "手元にあったパイプを使い、8個のジョイントを 3D プリントしました。パイプは普通に直角につながります。データはそのままの向きで印刷できて、サポートはいりません。")}</p>
+          <table class="files">
+            <thead><tr><th scope="col">{L("Length of the pipes", "パイプの長さ")}</th><th scope="col" class="u">53.8 cm</th><th scope="col" class="u">50.0 cm</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">{L("State", "状態")}</th><td><b class="chip green">{L("We fly it", "使用中")}</b></td><td><b class="chip red">{L("Untested", "未確認")}</b></td></tr>
+              <tr><th scope="row">{L("Three-way joint, print 8", "3方ジョイント、8個印刷")}</th><td set:html={f("3-way-cube61-tilt45", L("Three-way joint for 53.8 cm pipes, STL file", "53.8 cm パイプ用の3 方ジョイント、STL ファイル"))} /><td set:html={f("3-way-cube61p50-tilt45", L("Three-way joint for 50.0 cm pipes, STL file", "50.0 cm パイプ用の3 方ジョイント、STL ファイル"))} /></tr>
+              <tr><th scope="row">{L("Option for a cube on legs: four-way joint, 4 at the bottom", "脚をつける場合: 下の4個を4方ジョイントに")}</th><td set:html={f("4-way-cube61-tilt45", L("Four-way joint for 53.8 cm pipes, STL file", "53.8 cm パイプ用の4 方ジョイント、STL ファイル"))} /><td set:html={f("4-way-cube61p50-tilt45", L("Four-way joint for 50.0 cm pipes, STL file", "50.0 cm パイプ用の4 方ジョイント、STL ファイル"))} /></tr>
+              <tr><th scope="row">{L("Edge of the cube", "キューブの辺")}</th><td>61.0 cm</td><td>61.0 cm</td></tr>
+              <tr><th scope="row">{L("Width across an arm, tip to base", "腕の太さ(先端から根元)")}</th><td>20.8–21.3 mm</td><td>20.8–21.3 mm</td></tr>
+              <tr><th scope="row">{L("Length of an arm in the pipe", "パイプに入る長さ")}</th><td>30 mm</td><td>20 mm</td></tr>
+              <tr><th scope="row">{L("Joint's centre to the end of the pipe", "ジョイントの中心からパイプの端まで")}</th><td>36.2 mm</td><td>55.2 mm</td></tr>
+            </tbody>
+          </table>
+          <p set:html={L("<b>We have not printed or built the 50 cm version.</b> 50 cm is easier to cut, but the arms go only 20 mm into the pipe, so they may hold less well in a hit.", "<b>50 cm 版は、まだ印刷も組み立てもしていません。</b>切りやすい長さですが、パイプに入る部分が 20 mm と短いので、当たったときに抜けやすいかもしれません。")} />
+        </div>
+      </div>
+      <div class="pad cols">
+        <div>
+          <h3>{L("Fit them to your pipe", "自分のパイプに合わせる")}</h3>
+          <p>{L("The arms go inside the pipe. Ours is VP20, a Japanese PVC pipe, 24.8 mm outside, from our local store. Another make can be tight or loose, so adjust the file to your own pipe, for example with the help of an AI tool. Print one joint first and try it.", "ジョイントの腕は、パイプの内側に入ります。使っているパイプは VP20(外径 24.8 mm)で、近所の店で買ったものに合わせてあります。ものによっては、きつかったり緩かったりします。AI ツールを使うなどして、自分のパイプに合わせて調整してください。まず1個だけ印刷して、はめてみるのがおすすめです。")}</p>
+          <p set:html={L(`The files are public domain, <a href="${LINKS.cc0}">CC0 1.0</a>: use and change them as you like, no credit needed. This covers <a href="/files/LICENSE.txt">these four files</a> only.`, `データは <a href="${LINKS.cc0}">CC0 1.0</a>(パブリックドメイン)です。自由に使い、変えてかまいません。クレジットもいりません。対象は<a href="/files/LICENSE.txt">この4ファイル</a>だけです。`)} />
+        </div>
+        <div>
+          <h3>{L("The colour", "色")}</h3>
+          <p set:html={L(`Our filament is <a href="${LINKS.filament}">Bambu Lab PLA Basic</a> in Magenta (10202). The colour is not a rule. It matters to us because our detector looks for magenta joints. A plain pipe has no clear point along its length, but a joint has. If your drone does the same, keep that colour out of the rest of the room.`, `フィラメントは <a href="${LINKS.filament}">Bambu Lab PLA Basic</a> の Magenta(10202)です。色に決まりはありません。私たちの検出器がマゼンタのジョイントを探すので、この色にしています。パイプの途中には目印になる点がありませんが、ジョイントなら目印になります。同じ方法を使うなら、部屋のほかの場所にその色を置かないでください。`)} />
+        </div>
+      </div>
+    </Panel>
+  </div>
+</Base>

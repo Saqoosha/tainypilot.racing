@@ -1,0 +1,11 @@
+node_modules
+dist
+.astro
+material
+.DS_Store
+server.log
+shots
+worker/test/videos
+worker/test/*.png
+worker/test/*.log
+.claude

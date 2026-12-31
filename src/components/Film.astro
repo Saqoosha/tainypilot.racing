@@ -1,0 +1,24 @@
+---
+// A link to YouTube that turns into the player when it is clicked. Nothing loads from YouTube before that.
+interface Props { id: string; label: string; poster: string; start?: number }
+const { id, label, poster, start = 0 } = Astro.props;
+---
+<a class="film" href={`https://www.youtube.com/watch?v=${id}${start ? `&t=${start}s` : ""}`} data-id={id} data-start={start}>
+  <img src={poster} width="1280" height="720" alt="" loading="lazy" />
+  <span class="playbar"><span class="tri" aria-hidden="true"></span><span class="lab">{label}</span></span>
+</a>
+<script>
+  for (const a of document.querySelectorAll<HTMLAnchorElement>("a.film"))
+    a.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      const f = document.createElement("iframe");
+      f.src = `https://www.youtube-nocookie.com/embed/${a.dataset.id}?autoplay=1&rel=0&start=${a.dataset.start}&hl=${document.documentElement.lang}`;
+      f.title = a.querySelector(".lab")!.textContent!;
+      f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      f.referrerPolicy = "strict-origin-when-cross-origin";
+      f.className = "film";
+      a.replaceWith(f);
+      f.focus();
+    });
+</script>

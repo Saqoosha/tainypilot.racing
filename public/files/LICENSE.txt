@@ -1,0 +1,15 @@
+The four STL files in this folder
+
+  3-way-cube61-tilt45.stl
+  4-way-cube61-tilt45.stl
+  3-way-cube61p50-tilt45.stl
+  4-way-cube61p50-tilt45.stl
+
+are released under CC0 1.0 Universal (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+You may use, change and share them for any purpose. No attribution is needed.
+They come without any warranty.
+
+This covers these four files only. It does not cover the text of the website,
+the film, the logo or any other part of the tAInyPilot project.

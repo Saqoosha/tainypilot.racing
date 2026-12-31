@@ -1,0 +1,138 @@
+---
+// Sends a flight to the time attack: Discord login, the form, the two videos.
+import Base from "../layouts/Base.astro";
+import Panel from "../components/Panel.astro";
+import FlightLog from "../components/FlightLog.astro";
+import { courses, letters } from "../lib/courses";
+import { PICKS } from "../lib/setup";
+import { LINKS, path, pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang }
+const { lang } = Astro.props, L = pick(lang), here = path(lang, "/time-attack/submit/");
+const T = {
+  byHand: L("Or fill it in by hand", "自分で入力する"), byAgent: L("Your flight, ready to check", "フライトの確認"),
+  page: here, language: L("English", "Japanese"), courses: courses.map((c) => ({ id: c.id, name: c.name, order: letters(c).join(" ") })),
+  copied: L("Copied. Paste it to your agent.", "コピーしました。エージェントに貼り付けてください。"), uncopied: L("Your browser did not allow the copy. Please copy the text below.", "ブラウザがコピーを許可しませんでした。下の文章をコピーしてください。"),
+  look: L("Check and send", "確認して送る"), remove: L("Delete", "削除"), sureDraft: L("Delete this flight? Its uploaded videos are deleted.", "このフライトを削除しますか。アップロードした動画も削除されます。"),
+  checking: L("Checking the file…", "ファイルを確認しています…"),
+  good: L("This file can be measured. Length: {s} s.", "このファイルは測定に使えます。長さは {s} 秒です。"),
+  bad: L("Browsers cannot read this file, so nobody could measure it. Please convert it to MP4.", "このファイルはブラウザで読めないため、誰も測定できません。MP4 に変換してください。"),
+  unclean: L("We cannot remove the recording place from this file, so it is not sent. Please convert it to MP4.", "このファイルからは、撮影場所の情報を消せません。そのため送れません。MP4 に変換してください。"),
+  sending: L("Uploading: {p}%. Please keep this page open.", "アップロード中: {p}%。このページを開いたままにしてください。"),
+  sent: L("Done. Your flight has its own post on Discord now.", "完了です。Discord に、このフライトの投稿ができました。"),
+  unposted: L("The videos are here, but the Discord post did not work. Press “Post again” below in a minute.", "動画は届きましたが、Discord への投稿に失敗しました。1分ほど待って、下の「もう一度投稿」を押してください。"),
+  sure: L("Withdraw this flight? Its videos are deleted.", "このフライトを取り下げますか。動画は削除されます。"),
+  withdraw: L("Withdraw", "取り下げる"), again: L("Post again", "もう一度投稿"), thread: L("Discord post", "Discord の投稿"),
+  states: { review: L("not sent yet, waits for your check", "まだ送っていません。あなたの確認待ちです"), waiting: L("waiting for measurements", "測定待ち"), measuring: L("being measured", "測定中"), check: L("the organiser looks at it", "主催者が確認中"), verified: L("verified", "確定"), rejected: L("does not count, see the Discord post", "対象外。理由は Discord の投稿にあります") },
+  errors: {
+    login: L("The Discord login did not work. Please try again.", "Discord でログインできませんでした。もう一度お試しください。"),
+    member: L("Please join our Discord server first, then log in again.", "先に Discord サーバーに参加してから、もう一度ログインしてください。"),
+    size: L("A video may be at most 1 GB.", "動画は1本 1 GB までです。"), type: L("Please send MP4, MOV, TS, MKV or WebM.", "MP4、MOV、TS、MKV、WebM のどれかで送ってください。"),
+    flown: L("The date is not right.", "日付が正しくありません。"), claimed: L("The time is not right.", "タイムが正しくありません。"),
+    closed: L("This flight was sent already.", "このフライトは、もう送ってあります。"), "not-found": L("There is no such flight for this account. It may have been deleted, or your agent used the key of another account.", "このアカウントには、該当するフライトがありません。削除されたか、別のアカウントのキーで送られています。"),
+    pick: L("Please pick at least one.", "1つ以上選んでください。"),
+    "per-day": L("You can send three flights in 24 hours.", "24時間に送れるのは、3フライトまでです。"),
+    other: L("Something went wrong. Please try again.", "うまくいきませんでした。もう一度お試しください。"),
+  },
+};
+const fields: [string, string, string, number][] = [
+  ["builder", L("Your name or team", "名前かチーム名"), L("Whoever built the drone. The board shows this name.", "ドローンを作った人かチームの名前です。一覧に載ります。"), 60],
+  ["drone", L("Drone", "機体"), L("For example: BETAFPV Air65", "例: BETAFPV Air65"), 80],
+];
+const picks: ["computer" | "sensors" | "knows", string, string][] = [
+  ["computer", L("Where the flight is computed", "計算する場所"), L("Which computer (optional)", "PC の機種(任意)")],
+  ["sensors", L("Sensors the drone flies by", "飛行に使うセンサー"), L("Something else", "その他")],
+  ["knows", L("Known before the flight", "事前に渡す情報"), L("Something else", "その他")],
+];
+const files: [string, string, string][] = [
+  ["dvr", L("The drone's own picture (DVR)", "機体のカメラ映像(DVR)"), L("The original recording, uncut, from takeoff to landing. The laps are measured in this one.", "離陸から着陸まで、編集していない元の録画です。タイムはこの動画で測ります。")],
+  ["outside", L("The view from outside", "外から撮った映像"), L("It shows the drone flying the course. A phone on a stand is enough.", "コースを飛ぶ機体が映っている動画です。スマホを置いて撮ったものでかまいません。")],
+];
+---
+<Base lang={lang} page="/time-attack/submit/" title={L("Send a flight | tAInyPilot time attack", "フライトを送る | tAInyPilot タイムアタック")} description={L("Send the videos of your autonomous flight to the time attack.", "自律飛行の動画を、タイムアタックに送ります。")}>
+  <div class="grid" id="submit" data-t={JSON.stringify(T)}>
+    <section class="panel lead w5">
+      <div class="body">
+        <p class="l"><a href={path(lang, "/time-attack/")}>{L("Time attack", "タイムアタック")}</a></p>
+        <h1>{L("Send a flight", "フライトを送る")}</h1>
+        <p>{L("Two videos of one course: the drone's own picture, and a view from outside.", "必要な動画は2本です。機体のカメラ映像と、外から撮った映像です。")}</p>
+        <p id="out" class="acts" hidden><a class="btn yellow" id="login" href={`/api/login?next=${encodeURIComponent(here)}`}>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn" href={LINKS.discord}>{L("Join the server", "サーバーに参加")}</a></p>
+        <p id="in" hidden><img id="face" width="44" height="44" alt="" /><span>{L("Logged in as", "ログイン中:")} <b id="who"></b></span><button class="btn" id="logout">{L("Log out", "ログアウト")}</button></p>
+        <p id="say" role="status"></p>
+      </div>
+    </section>
+    <Panel n={1} id="next" title={L("What happens next", "送ったあとの流れ")} sub={L("フロー", "FLOW")} class="w7" flush livery>
+      <ol class="steps">
+        <li><b class="yellow" aria-hidden="true">1</b><div><h3>{L("A post on Discord", "Discord に投稿")}</h3><p>{L("Your flight gets its own post. Members of the server can watch the videos.", "フライトごとに投稿が1つできます。サーバーのメンバーが動画を見られるようになります。")}</p></div></li>
+        <li><b class="cyan" aria-hidden="true">2</b><div><h3>{L("Others measure it", "ほかの人が測定")}</h3><p>{L("They measure the laps frame by frame. Your own time stays hidden from them.", "ラップを1コマ単位で測ります。あなたが書いたタイムは、測る人には見せません。")}</p></div></li>
+        <li><b class="green" aria-hidden="true">3</b><div><h3>{L("The board", "一覧に掲載")}</h3><p>{L("When they agree, the time goes on the board and the videos become public.", "結果が一致したら、タイムが一覧に載り、動画が公開されます。")}</p></div></li>
+      </ol>
+    </Panel>
+
+    <Panel n={2} id="agent" title={L("Let your AI agent do it", "AI エージェントに任せる")} sub={L("エージェント", "AGENT")} class="w12">
+      <p>{L("Copy the instructions and paste them to an agent that can use your computer, such as Claude Code or Codex. It finds the videos, fills in the entry, adds lap times and the flight path from your logs, and uploads everything. Then you get a link: you check it and press send.", "指示文をコピーして、お使いの PC を操作できるエージェント(Claude Code や Codex など)に貼り付けてください。動画を探し、内容を書き、ログからラップタイムと飛行経路を取り出して、アップロードまで済ませます。最後にリンクが届くので、中身を確認して、送信ボタンを押すだけです。")}</p>
+      <p class="acts"><button class="btn yellow" id="copy" disabled>{L("Copy the instructions", "指示文をコピー")}</button> <span id="copysay" role="status"></span></p>
+      <p class="key"><small>{L("The text holds a key for your account. With it an agent can upload flights for your check, but not send them. It works for 30 days; a new copy ends the old key.", "文章には、あなたのアカウント用のキーが入っています。このキーでできるのは、確認待ちのフライトをアップロードすることだけです。送信はできません。有効期間は30日で、もう一度コピーすると前のキーは使えなくなります。")}</small></p>
+      <textarea id="brief" readonly hidden rows="14" aria-label={L("Instructions for the agent", "エージェントへの指示文")}></textarea>
+    </Panel>
+
+    <Panel n={3} id="flight" title={L("Or fill it in by hand", "自分で入力する")} sub={L("エントリー", "ENTRY")} class="w12">
+      <div id="check" hidden>
+        <p>{L("Your agent prepared this flight. Nothing is sent yet. Please look at everything, correct what is wrong, and send it.", "エージェントが用意したフライトです。まだ送っていません。すべて確認し、違うところは直してから送ってください。")}</p>
+        <div id="unsure" hidden><h3>{L("What your agent was not sure about", "エージェントが自信を持てなかった点")}</h3><p id="unsure-text"></p></div>
+      </div>
+      <form id="form" inert>
+        <label><span>{L("Course", "コース")}</span><select name="course" required><option value="" disabled selected>{L("Choose a course", "コースを選ぶ")}</option>{courses.map((c) => <option value={c.id}>{c.name}</option>)}</select></label>
+        <label><span>{L("Date of the flight", "飛行した日")}</span><input name="flown" type="date" required /></label>
+        <label><span>{L("Your time for three laps in a row, in seconds", "連続3ラップのタイム(秒)")}</span><input name="claimed" type="number" min="0.001" max="3599" step="0.001" inputmode="decimal" required /></label>
+        {fields.map(([n, t, hint, max]) => <label><span>{t}</span><input name={n} maxlength={max} required aria-describedby={`h-${n}`} /><small id={`h-${n}`}>{hint}</small></label>)}
+        {picks.map(([n, t, note]) => <fieldset data-pick={n}><legend>{t}</legend>
+          {PICKS[n].map(([en, ja]) => <label class="tick"><input type={n === "computer" ? "radio" : "checkbox"} name={n} value={en} required={n === "computer"} /><span>{L(en, ja)}</span></label>)}
+          <input name={`${n}-note`} maxlength="50" placeholder={note} aria-label={`${t}: ${note}`} />
+        </fieldset>)}
+        {files.map(([n, t, hint]) => <label class="wide" data-file><span>{t}</span><input name={n} type="file" accept="video/*,.mkv,.ts" required aria-describedby={`h-${n}`} /><small id={`h-${n}`}>{hint}</small><small class="state" id={`s-${n}`} role="status"></small></label>)}
+        <div class="wide" id="seen" hidden>
+          {files.map(([n, t]) => <figure><figcaption>{t}</figcaption><video id={`r-${n}`} controls playsinline preload="metadata" aria-label={t}></video><small class="state" id={`rs-${n}`} role="status"></small></figure>)}
+          <div id="seenlog"><FlightLog lang={lang} /></div>
+        </div>
+        <fieldset class="wide"><legend>{L("Please confirm both before you send", "送る前に、2つとも確認してください")}</legend>
+        <label class="tick"><input type="checkbox" name="autonomous" required /><span>{L("Nobody touched the sticks during the timed laps, and both videos are uncut and at real speed.", "計測中のラップでは、誰もスティックに触っていません。動画は2本とも編集なし、等速です。")}</span></label>
+        <label class="tick"><input type="checkbox" name="publish" required /><span>{L("I agree that both videos, and the flight data if there is any, become public. Everybody who can be seen in the videos agrees too.", "動画2本と、フライトデータ(ある場合)を公開することに同意します。映っている人全員の同意も得ています。")}
+          <small>{L("At first only members of the Discord server can watch them. When the time is confirmed, everybody can watch them on this site. You can withdraw the flight at any time; the videos are deleted then. The recording place and the camera model are removed from the files before they leave your computer.", "最初に見られるのは、Discord サーバーのメンバーだけです。タイムが確定すると、このサイトで誰でも見られるようになります。フライトはいつでも取り下げられます。取り下げると、動画は削除されます。ファイルに入っている撮影場所とカメラの機種の情報は、お使いの PC の中で消してから送ります。")} <a href={path(lang, "/time-attack/videos/")}>{L("More about this", "詳しい説明")}</a></small></span></label>
+        </fieldset>
+        <p class="wide"><button class="btn yellow" id="send" disabled>{L("Send the flight", "フライトを送る")}</button></p>
+        <p class="wide" id="progress" role="status"></p>
+      </form>
+    </Panel>
+    <Panel n={4} id="sent" title={L("Your flights", "送ったフライト")} sub={L("マイフライト", "MY FLIGHTS")} class="w12" flush>
+      <p class="pad" id="none">{L("Nothing here yet.", "まだありません。")}</p>
+      <ul id="mine"></ul>
+    </Panel>
+  </div>
+</Base>
+
+<style>
+  #check:not([hidden]) { margin-bottom: 1.5rem; } #unsure { border-left: 4px solid var(--yellow); padding-left: 1rem; margin-top: 1rem; } #unsure-text { white-space: pre-line; }
+  #seen:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.5rem; } #seenlog { grid-column: 1 / -1; } figure { margin: 0; } figcaption { font-weight: 800; margin-bottom: 0.3rem; } figure small { margin-top: 0.35rem; } #seen video { display: block; width: 100%; max-height: 60vh; background: var(--ink); }
+  #brief { width: 100%; font: 400 0.8rem/1.5 var(--mono); padding: 0.8rem; border: 1.5px solid var(--ink); } #brief[hidden] { display: none; } #copysay { font-weight: 700; }
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.2rem 1.5rem; }
+  form[inert] { opacity: 0.45; }
+  form label { display: grid; gap: 0.3rem; align-content: start; }
+  form label > span, legend { font-weight: 800; }
+  fieldset { display: grid; gap: 0.35rem; align-content: start; min-width: 0; margin: 0; padding: 0; border: 0; } legend { padding: 0; margin-bottom: 0.3rem; }
+  form :is(input, select):not([type="checkbox"], [type="radio"]) { width: 100%; min-height: 2.9rem; font: 400 1rem/1.4 var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--ink); border-radius: 0; padding: 0.6rem 0.7rem; }
+  .tick small { display: block; margin-top: 0.2rem; }
+  form small, .key small { display: block; line-height: 1.5; font-size: 0.875rem; } form small { color: var(--soft); }
+  .state { color: var(--ink) !important; font-weight: 700; } .state:empty { display: none; }
+  .wide { grid-column: 1 / -1; } form p { margin: 0; }
+  .tick { grid-template-columns: 1.5rem 1fr; gap: 0.7rem; } .tick > span { font-weight: 400 !important; } .tick input { width: 1.25rem; height: 1.25rem; margin: 0.2rem 0 0; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; } .btn:disabled:hover { background: var(--yellow); color: var(--ink); }
+  #say, #progress { font-weight: 700; } #say:empty, #progress:empty { display: none; }
+  #in:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; } #in .btn { --py: 0.55rem; --px: 0.9rem; } #face { border-radius: 50%; }
+  #mine :global(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0.3rem 0; margin-left: 0.8rem; text-decoration: underline; cursor: pointer; }
+  #mine :global(li) { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; align-items: baseline; padding: 0.7rem 1.1rem; border-bottom: 1px solid var(--grey); }
+</style>
+
+<script>
+  import { start } from "../lib/submit";
+  start(document.getElementById("submit")!);
+</script>

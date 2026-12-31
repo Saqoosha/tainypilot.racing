@@ -1,0 +1,23 @@
+---
+// The data an agent sent with a flight. Filled by lib/flightlog.ts, which also hides the panel when there is none.
+import { pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang }
+const { lang } = Astro.props, L = pick(lang), T = { lap: L("Lap {n}", "ラップ {n}"), source: L("Where the data comes from", "データの出どころ"), start: L("START SIDE", "スタート側") };
+---
+<div class="log" data-t={JSON.stringify(T)}>
+  <div class="stage" hidden>
+    <canvas tabindex="0" role="img" aria-label={L("The flown path in 3D. Turn it with the arrow keys.", "飛んだ経路の 3D 図。矢印キーで回せます。")}></canvas>
+    <p class="cap">{L("Red: the flown path. Grey: the planned line of the course. The dot follows the drone's own video. Drag to turn.", "赤は実際に飛んだ経路、グレーはコースの計画ライン。黒い点は、機体のカメラ映像と一緒に動きます。ドラッグで回せます。")}</p>
+  </div>
+  <div>
+    <div class="laphead"><h3>{L("Laps from the flight log", "フライトログのラップ")}</h3><p class="cap">{L("From the entrant's own data, not from the measurement. Press one to jump there in the video.", "本人のデータの値で、測定結果ではありません。押すと、動画のその時点へ飛びます。")}</p><ol class="laps"></ol></div>
+    <dl class="details"></dl>
+  </div>
+</div>
+<style>
+  .log { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.5rem; align-items: start; }
+  canvas { width: 100%; aspect-ratio: 1; touch-action: pan-y; cursor: grab; display: block; } h3, p { margin: 0 0 0.4rem; } .cap { padding: 0; }
+  .laps { list-style: none; margin: 0 0 1.2rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .laps :global(button) { display: grid; font: inherit; color: inherit; text-align: left; background: #fff; border: 1.5px solid var(--ink); padding: 0.4rem 0.7rem; cursor: pointer; } .laps :global(.best) { background: var(--yellow); }
+  .details { display: grid; gap: 0.7rem; margin: 0; } .details :global(dt) { color: var(--soft); font-size: 0.875rem; } .details :global(dd) { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+</style>

@@ -1,0 +1,178 @@
+---
+// The lap timer: opens a video file in the browser, steps through its frames and works out the laps. Nothing is uploaded.
+import Base from "../layouts/Base.astro";
+import Panel from "../components/Panel.astro";
+import { path, pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang }
+const { lang } = Astro.props, L = pick(lang);
+const how: [string, string, string][] = [
+  ["yellow", L("Open", "開く"), L("Choose the original recording of the flight. It stays on your computer.", "フライトの元の録画ファイルを選びます。ファイルは、お使いの PC の外に出ません。")],
+  ["cyan", L("Mark", "印を付ける"), L("Go to the pass that starts a lap. Choose a frame that you can find again in every lap, for example the one in which a post of the opening reaches the edge of the picture, and press M. Then “Find the other laps” looks for the same view in the other laps. Where it is not sure, stop at the frame that looks the same and mark it yourself. The last lap needs a mark at its end too.", "ラップが始まる通過を探します。どの周でも見つけられるコマ、たとえば開口の柱が画面の端に来たコマを選び、M を押します。次に「ほかの周を探す」を押すと、同じ見え方の通過を自動で探します。自信のない所だけ、同じ見え方のコマで止めて、自分で印を付けます。最後のラップの終わりにも印が必要です。")],
+  ["green", L("Check", "確かめる"), L("Compare the pictures of the marks. They should all show the same place. Then read the times.", "印を付けたコマの画像を見比べます。どれも同じ場所に見えれば大丈夫です。あとはタイムを読むだけです。")],
+];
+const NO = {
+  gate: L("an opening was missed", "通過が抜けている"), cut: L("the recording is cut or not at real speed", "編集されているか、等速ではない"),
+  pilot: L("a person flew the drone", "人が操縦している"), unclear: L("the passes cannot be seen well enough", "通過がよく見えない"),
+};
+const T = {
+  reading: L("Reading the file…", "ファイルを読んでいます…"),
+  noVideo: L("There is no video in this file.", "このファイルには映像がありません。"),
+  cannot: L("This browser cannot read this file.", "このブラウザでは、このファイルを読めません。"),
+  broken: L("A frame could not be read.", "読めないコマがありました。"),
+  states: {
+    waiting: L("Nobody has measured this flight yet.", "まだ誰も測定していません。"), measuring: L("Measured by {n} of {of} people.", "{of}人中{n}人が測定しました。"),
+    check: L("The measurements differ. The organiser looks at them.", "測定結果が一致しません。主催者が確認します。"), verified: L("Verified: {t} s for three laps in a row.", "確定: 連続3ラップ {t} 秒。"),
+    rejected: L("This flight does not count: {why}.", "このフライトは対象外です: {why}。"),
+  },
+  no: NO, use: L("Use this time", "このタイムを使う"), pick: L("Please choose a reason.", "理由を選んでください。"),
+  sureNo: L("Send that this flight does not count?", "このフライトは対象外、と送りますか。"), sureOff: L("Take this flight off?", "このフライトを取り下げますか。"),
+  thanks: L("Thank you. Your measurement is saved.", "ありがとうございます。測定結果を保存しました。"),
+  own: L("This is your own flight. Others measure it.", "これはあなたのフライトです。ほかの人が測ります。"), already: L("You have measured this flight.", "このフライトは測定済みです。"),
+  role: L("Only people with the timer role on Discord can send a measurement. If you want to help, write in #general on our server.", "測定結果を送れるのは、Discord でタイマーのロールを持つ人だけです。手伝ってくださる方は、サーバーの #general に書いてください。"),
+  sendErrors: {
+    discord: L("Discord does not answer, so your role could not be checked. Please send again in a minute.", "Discord が応答しないため、ロールを確認できませんでした。1分ほど待って、もう一度送ってください。"),
+    role: L("You do not have the timer role on Discord.", "Discord のタイマーのロールがありません。"), again: L("You have measured this flight, or it was settled meanwhile. Please reload the page.", "測定済みか、その間に結果が確定しました。ページを開き直してください。"),
+    closed: L("This flight is settled already.", "このフライトは、もう結果が出ています。"), checks: L("Please tick all three boxes, or send that the flight does not count.", "3つすべてにチェックを入れるか、対象外として送ってください。"),
+    three: L("Three laps in a row are needed.", "連続3ラップが必要です。"), login: L("Please log in again.", "もう一度ログインしてください。"), other: L("Something went wrong. Please try again.", "うまくいきませんでした。もう一度お試しください。"),
+  },
+  login: L("Log in with Discord to open this flight.", "このフライトを開くには、Discord でログインしてください。"),
+  member: L("Please join our Discord server first, then log in again.", "先に Discord サーバーに参加してから、もう一度ログインしてください。"),
+  noLogin: L("The Discord login did not work. Please try again.", "Discord でログインできませんでした。もう一度お試しください。"),
+  gone: L("This flight is not here any more.", "このフライトは、もうありません。"),
+  looking: L("Looking through the video: {p}%", "動画を調べています: {p}%"),
+  foundN: L("Passes found: {n}. Please look at every picture: they should all show the same place.", "{n} か所見つけました。画像を1枚ずつ見て、どれも同じ場所か確かめてください。"),
+  found0: L("Nothing found that is sure. Try a mark from the middle of the flight, or mark the passes yourself.", "確実な場所は見つかりませんでした。飛行の途中の通過に印を付けて試すか、自分で印を付けてください。"),
+  byProgram: L("found by the program", "自動"),
+  frame: L("Frame", "コマ"), lap: L("Lap", "ラップ"), start: L("Start", "スタート"), counts: L("Counts", "数える"), remove: L("Remove", "消す"),
+  gaps: L("Frames are missing in this recording. Number of gaps: {n}, the longest {ms} ms. The lap times use the time stamps in the file, so they stay right if the recorder wrote them correctly.", "この録画にはコマ落ちがあります。{n} か所、最長 {ms} ms です。タイムはファイルの時刻から計算するので、録画機器が時刻を正しく書いていれば、ずれません。"),
+  even: L("The frames are evenly spaced.", "コマの間隔はそろっています。"),
+  compare: L("Compare with frame {n}", "見比べる画像: コマ {n}"),
+  noCopy: L("Copying failed", "コピーできませんでした"),
+  copied: L("Copied", "コピーしました"), copy: L("Copy the result", "結果をコピー"),
+  exact: L("One frame is {ms} ms. A mark that is one frame off changes the time by that much.", "1コマは {ms} ms です。印が1コマずれると、タイムもそれだけ変わります。"),
+  play: L("Play", "再生"), pause: L("Pause", "停止"),
+  best1: L("Best lap", "ベストラップ"), best3: L("Three laps in a row", "連続3ラップ"), best10: L("Ten laps in a row", "連続10ラップ"),
+  laps: L("laps", "ラップ"), off: L("does not count", "数えない"),
+};
+---
+<Base lang={lang} page="/time-attack/measure/" title={L("Lap timer for flight videos | tAInyPilot", "フライト動画のタイム計測 | tAInyPilot")} description={L("Open a flight video, mark the passes frame by frame and get the lap times. The file stays on your computer.", "フライトの動画を開き、通過したコマに印を付けると、ラップタイムが出ます。ファイルは PC の外に出ません。")}>
+  <div class="grid" id="measure" data-t={JSON.stringify(T)}>
+    <section class="panel lead w5">
+      <div class="body">
+        <p class="l"><a href={path(lang, "/time-attack/")}>{L("Time attack", "タイムアタック")}</a></p>
+        <h1>{L("Lap timer", "タイムを測る")}</h1>
+        <p>{L("Measure lap times from a flight video, frame by frame.", "フライトの動画から、1コマ単位でラップタイムを測ります。")}</p>
+        <p class="acts"><label class="btn yellow pick">{L("Open a video", "動画を開く")}<input type="file" id="file" accept="video/*,.mkv,.ts,.mov,.mp4" /></label> <a class="btn" id="login" href="/api/login" hidden>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn" id="outside" href="#" target="_blank" hidden>{L("View from outside", "外から撮った映像")}</a></p>
+        <p id="say" role="status"></p>
+        <div id="convert" hidden>
+          <p>{L("AVI files and some codecs do not open in a browser. This ffmpeg command makes an MP4 and keeps the time of every frame:", "AVI や一部のコーデックは、ブラウザで開けません。次の ffmpeg コマンドで、各コマの時刻を保ったまま MP4 に変換できます。")}</p>
+          <p class="cmd"><code>ffmpeg -i input.avi -fps_mode passthrough -c:v libx264 -crf 18 -pix_fmt yuv420p output.mp4</code></p>
+        </div>
+      </div>
+    </section>
+    <Panel n={1} id="how" title={L("How to measure", "測りかた")} sub={L("メジャー", "MEASURE")} class="w7" flush livery>
+      <ol class="steps">{how.map(([c, t, x], i) => <li><b class={c} aria-hidden="true">{i + 1}</b><div><h3>{t}</h3><p>{x}</p></div></li>)}</ol>
+    </Panel>
+
+    <div class="w12 work" id="work" hidden>
+      <Panel n={2} id="player" title={L("Video", "動画")} sub={L("ビデオ", "VIDEO")} flush>
+        <canvas id="view" width="16" height="9"></canvas>
+        <div class="ctl">
+          <div class="bar"><input type="range" id="seek" min="0" max="0" value="0" step="1" aria-label={L("Position in the video", "動画の位置")} /><div id="ticks" aria-hidden="true"></div></div>
+          <p class="now"><b class="num" id="sec">0.000</b><small>s</small><span id="frame"></span></p>
+          <div class="keys">
+            <button class="btn" data-step="-10" aria-label={L("Back 10 frames", "10コマ戻る")}>−10</button>
+            <button class="btn" data-step="-1" aria-label={L("Back 1 frame", "1コマ戻る")}>−1</button>
+            <button class="btn" id="play">{T.play}</button>
+            <button class="btn" data-step="1" aria-label={L("Forward 1 frame", "1コマ進む")}>+1</button>
+            <button class="btn" data-step="10" aria-label={L("Forward 10 frames", "10コマ進む")}>+10</button>
+            <button class="btn yellow" id="mark">{L("Mark this frame", "このコマに印")}</button>
+          </div>
+          <div class="chips" role="group" aria-label={L("Speed", "速さ")}>{["0.1", "0.25", "0.5", "1"].map((s) => <button data-speed={s} aria-pressed={s === "0.5" ? "true" : "false"}>{s}×</button>)}</div>
+          <p class="note">{L("Keys: ← → one frame, Shift + ← → ten frames, Space play, M mark", "キー: ← → で1コマ、Shift + ← → で10コマ、スペースで再生、M で印")}</p>
+          <p class="note" id="gaps"></p>
+        </div>
+      </Panel>
+      <Panel n={3} id="result" title={L("Times", "タイム")} sub={L("リザルト", "RESULT")} flush>
+        <figure id="ref" hidden><canvas id="refpic" width="16" height="9"></canvas><figcaption class="note" id="refname"></figcaption></figure>
+        <div class="pad" id="autobox" hidden>
+          <p><button class="btn yellow" id="auto">{L("Find the other laps", "ほかの周を探す")}</button></p>
+          <p class="note" id="autohint">{L("Looks for the passes that look like the picture above. Start from the second pass or a later one: the first one after takeoff often looks different.", "上の画像と同じ見え方の通過を探します。2回目以降の通過から始めてください。離陸後の最初の通過は、見え方が違うことがよくあります。")}</p>
+          <p id="autosay" role="status"></p>
+          <div id="maybebox" hidden><p>{L("Not sure here. Please look, and mark the right frame yourself:", "ここは自信がありません。動画を見て、正しいコマに自分で印を付けてください。")}</p><p class="acts" id="maybe"></p></div>
+        </div>
+        <p class="pad" id="empty">{L("No lap yet. A lap needs two marks.", "まだラップがありません。印が2つで1ラップです。")}</p>
+        <dl id="best"></dl>
+        <ol id="marks"></ol>
+        <p class="pad" id="copyrow" hidden><button class="btn" id="copy">{T.copy}</button></p>
+        <p class="cap" id="exact" hidden></p>
+      </Panel>
+    </div>
+
+    <div class="w12" id="review" hidden>
+      <Panel n={4} id="check" title={L("This flight", "このフライト")} sub={L("ジャッジ", "JUDGE")}>
+        <p><b id="state"></b></p>
+        <ul id="people"></ul>
+        <p id="cannot"></p>
+        <form id="sendform" hidden>
+          <h3>{L("Send your measurement", "測定結果を送る")}</h3>
+          <p>{L("The others do not see your numbers before the flight is settled, and you do not see theirs.", "結果が決まるまで、お互いの数字は見えません。")}</p>
+          <label><input type="checkbox" name="gates" required /> <span>{L("Every opening is flown, in the right order.", "すべての開口を、正しい順番で通っている。")}</span></label>
+          <label><input type="checkbox" name="uncut" required /> <span>{L("The recording is uncut and at real speed.", "録画は編集なし、等速。")}</span></label>
+          <label><input type="checkbox" name="autonomous" required /> <span>{L("I watched the view from outside: it shows a drone flying this course.", "外から撮った映像も見た。このコースを飛ぶ機体が映っている。")}</span></label>
+          <p><button class="btn yellow" id="sendtime" disabled>{L("Send the time", "タイムを送る")}</button> <span class="note" id="needthree">{L("Mark three laps in a row first.", "先に、連続3ラップに印を付けてください。")}</span></p>
+          <p class="or"><label for="why">{L("Or it does not count, because", "対象外にする場合の理由")}</label> <select id="why"><option value="">{L("choose", "選んでください")}</option>{Object.entries(NO).map(([k, t]) => <option value={k}>{t}</option>)}</select> <button class="btn" type="button" id="sendno">{L("Send", "送る")}</button></p>
+        </form>
+        <div id="takeoff" hidden>
+          <h3>{L("Organiser", "主催者")}</h3>
+          <p class="or"><label for="offwhy">{L("Take the flight off, because", "取り下げる理由")}</label> <select id="offwhy"><option value="">{L("choose", "選んでください")}</option>{Object.entries(NO).map(([k, t]) => <option value={k}>{t}</option>)}</select> <button class="btn" type="button" id="takeoffgo">{L("Take off", "取り下げる")}</button></p>
+        </div>
+        <p id="sendsay" role="status"></p>
+      </Panel>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .pick { position: relative; overflow: hidden; }
+  .pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .pick:focus-within { outline: 3px solid var(--magenta); outline-offset: 2px; }
+  #measure.drop { outline: 4px dashed var(--magenta); outline-offset: 8px; }
+  #say { margin-top: 1rem; font-weight: 700; } #say:empty { display: none; }
+  .cmd { overflow-x: auto; background: var(--line); padding: 0.7rem 0.9rem; font: 400 0.875rem/1.5 var(--mono); white-space: nowrap; user-select: all; }
+  .work { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gap); align-items: start; scroll-margin-top: 1rem; }
+  #view { display: block; width: 100%; max-height: 56vh; object-fit: contain; background: var(--ink); }
+  .ctl { padding: 0.9rem 1.1rem 0; display: grid; gap: 0.8rem; }
+  .ctl p { margin: 0; }
+  .bar { position: relative; padding-bottom: 0.6rem; }
+  .bar input { width: 100%; margin: 0; accent-color: var(--ink); height: 1.5rem; }
+  #ticks { position: absolute; left: 8px; right: 8px; bottom: 0; height: 0.6rem; }
+  #ticks :global(i) { position: absolute; width: 4px; margin-left: -2px; height: 100%; background: var(--magenta); }
+  .now span { margin-left: 1.2rem; font: 400 0.875rem/1 var(--mono); color: var(--soft); }
+  .btn:lang(ja), .btn { touch-action: manipulation; }
+  #ref { margin: 0; } #refpic { display: block; width: 100%; background: var(--ink); } #ref figcaption { padding: 0.5rem 1.1rem 0; }
+  #autobox p { margin: 0 0 0.6rem; } #autosay { font-weight: 700; } #autosay:empty { display: none; } #maybe { margin-top: 0 !important; } #maybe :global(.btn) { --py: 0.55rem; --px: 0.8rem; text-transform: none; } #auto:disabled { cursor: wait; }
+  #best { display: grid; margin-top: 0.8rem; border-top: 1px solid var(--grey); } #best:empty { display: none; }
+  #best :global(div) { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.7rem 1.1rem; border-bottom: 1px solid var(--grey); }
+  #best :global(div:first-child) { background: var(--lime); }
+  #best :global(dt) { color: var(--ink); }
+  #marks :global(li) { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.3rem 0.8rem; padding: 0.6rem 1.1rem; border-bottom: 1px solid var(--grey); }
+  #marks :global(li.now) { background: var(--yellow); }
+  #marks :global(.shot) { padding: 0; border: 1.5px solid var(--ink); background: var(--ink); cursor: pointer; align-self: start; }
+  #marks :global(.shot canvas) { display: block; width: 100%; height: auto; }
+  #marks :global(p) { margin: 0; line-height: 1.4; } #marks :global(.off) { text-decoration: line-through; color: var(--soft); }
+  #marks :global(label) { display: inline-flex; gap: 0.35rem; align-items: center; min-height: 1.75rem; margin-right: 0.8rem; font-size: 0.875rem; }
+  #marks :global(.del) { font: inherit; font-size: 0.875rem; color: inherit; background: none; border: 0; min-height: 1.75rem; padding: 0; text-decoration: underline; cursor: pointer; }
+  #people :global(li) { padding: 0.5rem 0; border-bottom: 1px solid var(--line); } #people:empty, #cannot:empty, #sendsay:empty { display: none; }
+  #people :global(.btn) { margin-left: 0.8rem; font-size: 0.75rem; --py: 0.5rem; --px: 0.7rem; }
+  #sendform, #takeoff { margin-top: 1.4rem; } #sendform label:has(input) { display: flex; gap: 0.7rem; margin-top: 0.7rem; } #sendform input { width: 1.25rem; height: 1.25rem; flex: none; margin: 0.2rem 0 0; }
+  #sendform label + p { margin-top: 1.1rem; }
+  .btn:disabled { opacity: 0.5; cursor: default; } #sendsay { font-weight: 700; }
+  .or { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; } .or select { min-height: 2.9rem; max-width: 100%; font: 400 1rem/1.4 var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--ink); border-radius: 0; padding: 0.4rem 0.6rem; }
+  @media (max-width: 72rem) { .work { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  import { start } from "../lib/measure";
+  start(document.getElementById("measure")!);
+</script>

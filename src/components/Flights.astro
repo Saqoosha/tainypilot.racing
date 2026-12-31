@@ -1,0 +1,47 @@
+---
+// One flight, seen from outside and from the drone. Both views are in one video file, so they always stay in step.
+// Side by side on a wide screen, stacked on a phone (two files). Nothing loads before the panel comes into view.
+import Panel from "./Panel.astro";
+import type { Course } from "../lib/courses";
+import { day, path, pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang; n: number; class?: string; courses: Course[]; first?: string; link?: boolean }
+const { lang, n, class: cls, courses, link } = Astro.props, L = pick(lang), first = Astro.props.first ?? courses[0].id;
+const list = courses.flatMap((c) => (c.video && "files" in c.video ? [{ c, v: c.video }] : []));
+---
+<Panel n={n} id="video" title={L("Real flights", "実際のフライト")} sub={L("ビデオ", "VIDEO")} class:list={["flights", cls]} flush>
+  {list.length > 1 && <span slot="right" class="chips" role="group" aria-label={L("Course", "コース")}>{list.map(({ c, v }) => <button type="button" data-files={v.files} data-id={c.id} aria-pressed={String(c.id === first)}>{c.name}</button>)}</span>}
+  <div class="pair" data-files={list.find(({ c }) => c.id === first)!.v.files}>
+    <picture><source media="(max-width: 48rem)" srcset={`/media/courses/${first}-tall.jpg`} /><img src={`/media/courses/${first}-wide.jpg`} width="1640" height="720" alt={L("Left: the drone at a cube of pipes, with its trail drawn in pink. Right: the drone's own camera picture.", "左: パイプのキューブと、飛んでいるドローン。軌跡をピンクで描いてあります。右: 機体のカメラ映像。")} loading="lazy" /></picture>
+    <video muted loop playsinline preload="none" aria-label={L("The same flight from outside and from the drone's own camera, in step.", "同じフライトの、外からの映像と機体のカメラ映像。同時に再生します。")}></video>
+    <span class="chip out">{L("Outside", "外から")}</span><span class="chip in">FPV</span>
+    <button type="button" class="pp" hidden data-play={L("Play the video", "映像を再生")} data-pause={L("Pause the video", "映像を止める")} aria-label={L("Play the video", "映像を再生")}><span aria-hidden="true"></span></button>
+    <noscript><a class="btn yellow" href={`/media/courses/${first}-wide.mp4`}>{L("Play the video", "映像を再生")}</a></noscript>
+  </div>
+  {list.map(({ c, v }) => (
+    <p class="cap" data-cap={c.id} hidden={c.id !== first}>
+      <b>{c.name}</b>{L(`, ${v.laps} laps${v.total ? ` in ${v.total} s` : ""} on ${day(lang, v.date)}, at real speed. No human pilot: the AI is flying it. The pink trail is drawn in afterwards.`, `、${v.laps}ラップ${v.total ? `で${v.total}秒` : ""}。${day(lang, v.date)}のフライトで、等速です。人は操縦していません。AI が飛ばしています。ピンクの軌跡は、あとから描いたものです。`)}{v.text && L(" ", "") + v.text[lang]}
+      {link && " "}{link && <a href={path(lang, `/time-attack/${c.id}/`)}>{L(`The course ${c.name}`, `${c.name} のコースを見る`)}</a>}
+    </p>
+  ))}
+</Panel>
+<script>
+  const box = document.querySelector<HTMLElement>(".flights")!, pair = box.querySelector<HTMLElement>(".pair")!, v = box.querySelector("video")!, img = box.querySelector("img")!, src = box.querySelector("source")!, pp = box.querySelector<HTMLButtonElement>(".pp")!;
+  const tall = matchMedia("(max-width: 48rem)"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let wanted = !calm, seen = false;
+  const file = () => `${pair.dataset.files}-${tall.matches ? "tall" : "wide"}.mp4`;
+  const load = () => { if (v.getAttribute("src") !== file()) { const t = v.currentTime; v.classList.remove("on"); v.src = file(); if (t) v.currentTime = t; } };
+  const start = () => { load(); v.play().catch(() => {}); };
+  const show = () => { pp.classList.toggle("on", !v.paused); pp.setAttribute("aria-label", v.paused ? pp.dataset.play! : pp.dataset.pause!); };
+  v.muted = true; pp.hidden = false;
+  v.addEventListener("playing", () => v.classList.add("on")); v.addEventListener("play", show); v.addEventListener("pause", show);
+  pp.addEventListener("click", () => { wanted = v.paused; wanted ? start() : v.pause(); });
+  tall.addEventListener("change", () => { if (v.src) { load(); if (wanted && seen) start(); } });
+  // Plays only while it can be seen.
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (!wanted) return; seen ? start() : v.pause(); }, { threshold: 0.15 }).observe(pair);
+  box.querySelectorAll<HTMLButtonElement>("[data-id]").forEach((b) => b.addEventListener("click", () => {
+    const f = b.dataset.files!; pair.dataset.files = f; src.srcset = f + "-tall.jpg"; img.src = f + "-wide.jpg"; v.classList.remove("on"); v.removeAttribute("src"); v.load();
+    box.querySelectorAll<HTMLElement>("[data-cap]").forEach((c) => (c.hidden = c.dataset.cap !== b.dataset.id));
+    box.querySelectorAll("[data-id]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    wanted = true; start();
+  }));
+</script>

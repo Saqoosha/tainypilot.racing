@@ -1,0 +1,51 @@
+---
+// One verified flight, public: /time-attack/flight/?id=...
+import Base from "../layouts/Base.astro";
+import Panel from "../components/Panel.astro";
+import FlightLog from "../components/FlightLog.astro";
+import { path, pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang }
+const { lang } = Astro.props, L = pick(lang);
+const T = {
+  locale: lang === "ja" ? "ja-JP" : "en-GB", base: path(lang, "/time-attack/"),
+  gone: L("This flight is not public, or it was withdrawn.", "このフライトは公開されていないか、取り下げられました。"), broken: L("The flight could not be loaded. Please try again.", "読み込めませんでした。もう一度お試しください。"),
+  laps: { "3": L("Three laps in a row", "連続3ラップ"), "10": L("Ten laps in a row", "連続10ラップ"), "1": L("Best lap", "ベストラップ") },
+  timed: L("Timed by", "計測方法"), measured: L("{n} people, frame by frame from the video", "{n}人が、動画を1コマ単位で測定"), computer: L("Flight computed", "計算する場所"), sensors: L("Sensors", "センサー"), knows: L("Known before the flight", "事前に渡す情報"),
+};
+const videos: [string, string][] = [["outside", L("View from outside", "外から撮った映像")], ["dvr", L("The drone's own picture", "機体のカメラ映像")]];
+---
+<Base lang={lang} page="/time-attack/flight/" title={L("A flight | tAInyPilot time attack", "フライト | tAInyPilot タイムアタック")} description={L("Videos and times of a flight on the board.", "一覧に載っているフライトの動画とタイム。")}>
+  <div class="grid" id="root" data-t={JSON.stringify(T)}>
+    <section class="panel lead w12">
+      <div class="body">
+        <p class="l"><a href={path(lang, "/time-attack/")}>{L("Time attack", "タイムアタック")}</a> / <a id="course" href={path(lang, "/time-attack/")}>{L("Course", "コース")}</a></p>
+        <h1 id="title">{L("Flight", "フライト")}</h1>
+        <p id="say" role="status">{L("Loading…", "読み込んでいます…")}</p>
+      </div>
+    </section>
+    <div class="w12 inner" id="flight" hidden>
+      <Panel n={1} id="numbers" title={L("Times", "タイム")} sub={L("リザルト", "RESULT")}><dl id="times"></dl><dl id="setup"></dl></Panel>
+      {videos.map(([k, t], i) => (
+        <Panel n={i + 2} id={`v-${k}`} title={t} sub={L("ビデオ", "VIDEO")} flush>
+          <video id={k} controls playsinline preload="metadata" aria-label={t}></video>
+          <p class="cap" id={`${k}-no`} hidden>{L("This browser cannot play the file.", "このブラウザでは再生できない形式です。")}</p>
+          <p class="cap"><a id={`${k}-get`} href="#" download>{L("Download the file", "ファイルをダウンロード")}</a></p>
+        </Panel>
+      ))}
+      <Panel n={4} id="data" title={L("Flight data", "フライトデータ")} sub={L("ログ", "LOG")}><FlightLog lang={lang} /></Panel>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .inner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+  .inner > :global(:is(:first-child, #data)) { grid-column: 1 / -1; }
+  video { width: 100%; max-height: 75vh; background: var(--ink); }
+  dl { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; } dl + dl { margin-top: 1.2rem; } dl :global(div) { max-width: 22rem; }
+  @media (max-width: 48rem) { .inner { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  import { start } from "../lib/flight";
+  start(document.getElementById("root")!);
+</script>

@@ -1,0 +1,215 @@
+// The lap timer page. mediabunny reads the file in the browser: the time stamp of every frame, and the picture of exactly that frame.
+import { ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink, Input, UrlSource, type Source } from "mediabunny";
+import { SIZE, SMALL, look, passes } from "./autolap";
+import { bestRow, lapsOf, spacing, type Mark } from "./laps";
+import { review } from "./review";
+
+const AROUND = 12, KEEP = 72, WIDTH = 1280;
+type Shot = Mark & { i: number; pic: HTMLCanvasElement; /** Placed by the program, not by a person. */ found?: boolean };
+
+export function start(root: HTMLElement) {
+  const T = JSON.parse(root.dataset.t!) as Record<string, any>, $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
+  const view = $<HTMLCanvasElement>("view"), ctx = view.getContext("2d")!, seek = $<HTMLInputElement>("seek"), file = $<HTMLInputElement>("file");
+  let input: Input | undefined, sink: CanvasSink | undefined, times: number[] = [], name = "", step = 0;
+  let at = 0, shown = -1, busy = false, playing = 0, speed = 0.5, opened = 0, marks: Shot[] = [], ref: Shot | undefined;
+  /** For the search: every frame as numbers, made once for a file. `maybe`: frames a person should look at. */
+  let small: (() => Promise<Float32Array | null>) | undefined, looks: Float32Array | null = null, maybe: number[] = [], searching = false;
+  const cache = new Map<number, ImageBitmap>(), sent = review(T, () => ({ marks, step }));
+  const s3 = (t: number) => t.toFixed(3);
+
+  const clear = () => { for (const b of cache.values()) b.close(); cache.clear(); };
+  /** Index of the frame that is on screen at time t. */
+  const indexAt = (t: number) => { let a = 0, b = times.length - 1; while (a < b) { const m = (a + b + 1) >> 1; times[m] <= t + 1e-6 ? (a = m) : (b = m - 1); } return a; };
+  const keep = async (i: number, c: HTMLCanvasElement | OffscreenCanvas, id: number) => {
+    const b = await createImageBitmap(c);
+    if (id !== opened) return b.close();
+    cache.get(i)?.close(); cache.delete(i); cache.set(i, b);
+    for (const k of cache.keys()) { if (cache.size <= KEEP) break; if (k !== at && k !== i) { cache.get(k)!.close(); cache.delete(k); } }
+  };
+  function paint(i: number) {
+    const b = cache.get(i); if (!b) return false;
+    if (view.width !== b.width || view.height !== b.height) { view.width = b.width; view.height = b.height; }
+    ctx.drawImage(b, 0, 0); shown = i; label(); return true;
+  }
+  function label() {
+    $("sec").textContent = s3(times[shown] - times[0]); $("frame").textContent = `${T.frame} ${shown + 1} / ${times.length}`;
+    if (document.activeElement !== seek || playing) seek.value = String(at);
+    [...$("marks").children].forEach((li, k) => li.classList.toggle("now", marks[k]?.i === shown));
+  }
+  /** Shows frame `at`. While it decodes, `at` may move on; the loop then goes to the newest one. */
+  async function show() {
+    if (busy || !sink) return; busy = true; const id = opened;
+    try {
+      while (id === opened && shown !== at) {
+        const i = at;
+        if (paint(i)) continue;
+        const a = Math.max(0, i - AROUND), b = Math.min(times.length - 1, i + AROUND);
+        for await (const w of sink.canvases(times[a], b + 1 < times.length ? times[b + 1] - 1e-6 : Infinity)) {
+          if (id !== opened) break;
+          const k = indexAt(w.timestamp); await keep(k, w.canvas, id);
+          if (k === i) paint(i);
+          if (Math.abs(at - i) > AROUND) break;
+        }
+        if (id === opened && at === i && shown !== i) { say(T.broken); break; }
+      }
+    } catch (e) { if (id === opened) { console.error(e); say(T.broken); } }
+    busy = false;
+    if (id !== opened && sink) show();
+  }
+  const go = (i: number) => { if (!times.length) return; at = Math.max(0, Math.min(times.length - 1, i)); seek.value = String(at); show(); };
+  const say = (t: string) => { $("say").textContent = t; };
+
+  function stop() { playing = 0; $("play").textContent = T.play; }
+  async function play() {
+    if (!sink) return;
+    if (playing) { stop(); return go(shown); }
+    if (at >= times.length - 1) at = 0;
+    const run = (playing = Date.now() + Math.random()), id = opened, from = at; $("play").textContent = T.pause;
+    let t0 = 0, last = from;
+    try {
+      for await (const w of sink.canvases(times[from])) {
+        t0 ||= performance.now();
+        const wait = ((w.timestamp - times[from]) / speedOf(run)) * 1000 - (performance.now() - t0);
+        if (wait > 3) await new Promise((r) => setTimeout(r, wait));
+        if (playing !== run || id !== opened) return;
+        last = indexAt(w.timestamp); await keep(last, w.canvas, id);
+        if (playing !== run || id !== opened) return;
+        at = last; paint(last);
+      }
+    } catch (e) { console.error(e); say(T.broken); }
+    if (playing === run) stop();
+  }
+  let runSpeed: [number, number] = [0, 0];
+  const speedOf = (run: number) => { if (runSpeed[0] !== run) runSpeed = [run, speed]; return runSpeed[1]; };
+
+  function mark() {
+    if (shown < 0 || !times.length) return;
+    if (playing) { stop(); at = shown; }
+    if (shown !== at || marks.some((m) => m.i === shown)) return;
+    add(shown, view); list();
+  }
+  function add(i: number, from: HTMLCanvasElement | OffscreenCanvas, found = false) {
+    const pic = document.createElement("canvas"); pic.width = 640; pic.height = Math.round((640 * from.height) / from.width);
+    pic.getContext("2d")!.drawImage(from, 0, 0, pic.width, pic.height);
+    const m = { i, t: times[i], counts: true, pic, found }; marks.push(m); marks.sort((a, b) => a.i - b.i); return m;
+  }
+  /** Looks for the passes that look like the compared mark and marks them. Unsure places are only shown. */
+  async function search() {
+    if (searching || !ref || !sink) return;
+    const id = opened, from = ref; searching = true; stop(); auto(T.looking.replace("{p}", "0"));
+    try {
+      looks ??= await small!(); if (id !== opened || !looks) return;
+      const r = passes(looks, times, from.i, marks.map((m) => m.i)); let n = 0;
+      for await (const w of sink.canvasesAtTimestamps(r.sure.map((i) => times[i]))) { if (id !== opened) return; const i = r.sure[n++]; if (w && !marks.some((m) => m.i === i)) add(i, w.canvas, true); }
+      maybe = r.maybe; searching = false; list(); auto(r.sure.length ? T.foundN.replace("{n}", String(r.sure.length)) : T.found0);
+    } catch (e) { if (id === opened) { console.error(e); searching = false; list(); auto(T.broken); } }
+    finally { if (id === opened) searching = false; }
+  }
+  const auto = (t: string) => { $("autosay").textContent = t; $<HTMLButtonElement>("auto").disabled = searching; };
+  const best = () => [3, 1, 10].flatMap((n) => { const b = bestRow(marks, n); return b ? [{ n, ...b, name: T[`best${n}`] }] : []; });
+  /** The picture beside the video: the mark that was clicked last, or the first one. */
+  function compare() {
+    if (!ref || !marks.includes(ref)) ref = marks[0];
+    $("ref").hidden = !ref; if (!ref) return;
+    const c = $<HTMLCanvasElement>("refpic"); c.width = ref.pic.width; c.height = ref.pic.height; c.getContext("2d")!.drawImage(ref.pic, 0, 0);
+    $("refname").textContent = T.compare.replace("{n}", String(ref.i + 1));
+  }
+  function list() {
+    compare(); $("autobox").hidden = !marks.length;
+    // A place to look at is done with once there is a mark near it.
+    maybe = maybe.filter((i) => marks.every((m) => Math.abs(m.t - times[i]) > 0.25)); $("maybebox").hidden = !maybe.length;
+    $("maybe").replaceChildren(...maybe.map((i) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = `${s3(times[i] - times[0])} s`; b.onclick = () => { stop(); go(i); }; return b; }));
+    const laps = lapsOf(marks), rows = best(); sent.three = rows.some((b) => b.n === 3);
+    $("empty").hidden = laps.length > 0; $("copyrow").hidden = $("exact").hidden = !laps.length;
+    $("best").replaceChildren(...rows.map((b) => {
+      const d = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd"), v = document.createElement("b"), s = document.createElement("small");
+      dt.textContent = b.name + (b.n > 1 ? ` (${b.from + 1}-${b.from + b.n})` : ` (${b.from + 1})`); v.className = "num"; v.textContent = s3(b.time); s.textContent = "s"; dd.append(v, s); d.append(dt, dd); return d;
+    }));
+    $("marks").replaceChildren(...marks.map((m, k) => {
+      const li = document.createElement("li"), shot = document.createElement("button"), box = document.createElement("div"), p = document.createElement("p"), q = document.createElement("p"), del = document.createElement("button");
+      shot.className = "shot"; shot.setAttribute("aria-label", `${T.frame} ${m.i + 1}`); shot.append(m.pic); shot.onclick = () => { ref = m; compare(); stop(); go(m.i); };
+      const b = document.createElement("b"); b.textContent = k ? `${T.lap} ${k}: ${s3(laps[k - 1].time)} s` : T.start; if (k && !m.counts) b.className = "off"; p.append(b);
+      q.className = "note"; q.textContent = `${s3(m.t - times[0])} s, ${T.frame} ${m.i + 1}${m.found ? `, ${T.byProgram}` : ""}`;
+      box.append(p, q);
+      if (k) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = m.counts; c.onchange = () => { m.counts = c.checked; list(); }; l.append(c, T.counts); box.append(l); }
+      del.className = "del"; del.textContent = T.remove; del.onclick = () => { marks = marks.filter((x) => x !== m); list(); }; box.append(del);
+      li.append(shot, box); li.classList.toggle("now", m.i === shown); return li;
+    }));
+    $("ticks").replaceChildren(...marks.map((m) => { const i = document.createElement("i"); i.style.left = `${(100 * m.i) / Math.max(1, times.length - 1)}%`; return i; }));
+    $("exact").textContent = T.exact.replace("{ms}", (step * 1000).toFixed(1));
+  }
+  async function copy() {
+    const laps = lapsOf(marks), out = [name, ...best().map((b) => `${b.name}: ${s3(b.time)} s (${T.lap} ${b.n > 1 ? `${b.from + 1}-${b.from + b.n}` : b.from + 1})`),
+      ...laps.map((l, k) => `${T.lap} ${k + 1}: ${s3(l.time)} s${l.counts ? "" : `, ${T.off}`} (${T.frame} ${marks[k].i + 1} → ${marks[k + 1].i + 1})`)];
+    let done = T.copied; try { await navigator.clipboard.writeText(out.join("\n")); } catch { done = T.noCopy; }
+    $("copy").textContent = done; setTimeout(() => ($("copy").textContent = T.copy), 1500);
+  }
+
+  async function open(title: string, source: () => Source) {
+    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; ref = undefined; small = undefined; looks = null; maybe = []; searching = false; auto(""); at = 0; shown = -1; name = title;
+    $("work").hidden = true; $("convert").hidden = true; say(T.reading);
+    const fail = (t: string, convert = true) => { if (id === opened) { say(t); $("convert").hidden = !convert; } };
+    try {
+      const inp = new Input({ source: source(), formats: ALL_FORMATS }); input = inp;
+      const track = await inp.getPrimaryVideoTrack();
+      if (id !== opened) return;
+      if (!track) return fail(T.noVideo, false);
+      if (!(await track.canDecode())) return fail(T.cannot);
+      const all: number[] = [];
+      for await (const p of new EncodedPacketSink(track).packets(undefined, undefined, { metadataOnly: true })) { if (id !== opened) return; all.push(p.timestamp); }
+      // Packets come in decoding order. Frames before 0 are cut off by the file itself and are never shown.
+      times = all.filter((t) => t >= 0).sort((a, b) => a - b);
+      if (times.length < 2) return fail(T.noVideo, false);
+      sink = new CanvasSink(track, { width: Math.min(WIDTH, await track.getDisplayWidth()), poolSize: 2 });
+      small = async () => {
+        const n = times.length, out = new Float32Array(n * SIZE), c = document.createElement("canvas"); c.width = SMALL.width; c.height = SMALL.height;
+        const g = c.getContext("2d", { willReadFrequently: true })!, seen = new Uint8Array(n); let done = 0, told = 0;
+        for await (const w of new CanvasSink(track, { ...SMALL, fit: "fill", poolSize: 2 }).canvases(times[0])) {
+          if (id !== opened) return null;
+          const i = indexAt(w.timestamp); g.drawImage(w.canvas, 0, 0); look(g.getImageData(0, 0, SMALL.width, SMALL.height).data, out.subarray(i * SIZE, (i + 1) * SIZE)); seen[i] = 1; done++;
+          if (performance.now() - told > 200) { told = performance.now(); auto(T.looking.replace("{p}", String(Math.floor((100 * done) / n)))); await new Promise((r) => setTimeout(r)); }
+        }
+        return out;
+      };
+    } catch (e) { console.error(e); return fail(T.cannot); }
+    if (id !== opened) return;
+    const sp = spacing(times); step = sp.step;
+    $("gaps").textContent = sp.gaps ? T.gaps.replace("{n}", String(sp.gaps)).replace("{ms}", (sp.longest * 1000).toFixed(0)) : T.even;
+    seek.max = String(times.length - 1); say(title); $("work").hidden = false; list(); go(0); $("work").scrollIntoView({ block: "start" });
+  }
+
+  const openFile = (f: File) => { sent.close(); $("outside").hidden = true; return open(f.name, () => new BlobSource(f)); };
+  /** A flight that somebody sent, from the link in its Discord post. Only members of the server may see it. */
+  async function openEntry(id: string) {
+    const r = await sent.load(id);
+    if (r.status === 401) { $("login").hidden = false; return say(T.login); }
+    if (!r.ok) return say(r.status === 404 ? T.gone : T.broken);
+    const e = sent.flight!, video = (k: string) => new URL(`/api/entries/${encodeURIComponent(id)}/video/${k}`, location.href).href;
+    $<HTMLAnchorElement>("outside").href = video("outside"); $("outside").hidden = false;
+    await open(`${e.course}: ${e.builder}, ${e.flown}`, () => new UrlSource(video("dvr")));
+  }
+  const u = new URL(location.href), entry = u.searchParams.get("entry"), error = u.searchParams.get("error");
+  if (entry) {
+    $<HTMLAnchorElement>("login").href = `/api/login?next=${encodeURIComponent(`${u.pathname}?entry=${entry}`)}`;
+    if (error) { $("login").hidden = false; say(error === "member" ? T.member : T.noLogin); } else openEntry(entry).catch((e) => { console.error(e); say(T.broken); });
+  }
+
+  file.onchange = () => { const f = file.files?.[0]; if (f) openFile(f); file.value = ""; file.blur(); };
+  root.ondragover = (e) => { e.preventDefault(); root.classList.add("drop"); };
+  root.ondragleave = (e) => { if (!root.contains(e.relatedTarget as Node)) root.classList.remove("drop"); };
+  root.ondrop = (e) => { e.preventDefault(); root.classList.remove("drop"); const f = e.dataTransfer?.files[0]; if (f) openFile(f); };
+  seek.oninput = () => { stop(); go(+seek.value); };
+  root.querySelectorAll<HTMLButtonElement>("[data-step]").forEach((b) => (b.onclick = () => { stop(); go(at + +b.dataset.step!); }));
+  root.querySelectorAll<HTMLButtonElement>("[data-speed]").forEach((b) => (b.onclick = () => {
+    speed = +b.dataset.speed!; root.querySelectorAll("[data-speed]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    if (playing) { stop(); play(); }
+  }));
+  $("play").onclick = play; $("mark").onclick = mark; $("auto").onclick = search; $("copy").onclick = copy;
+  addEventListener("keydown", (e) => {
+    if (!sink || e.metaKey || e.ctrlKey || e.altKey) return;
+    const on = e.target as HTMLElement, arrow = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+    if (arrow) { e.preventDefault(); stop(); go(at + arrow * (e.shiftKey ? 10 : 1)); }
+    else if (e.key === " " && !on.closest("button, a, label, input[type=checkbox]")) { e.preventDefault(); play(); }
+    else if (e.key.toLowerCase() === "m" && !e.repeat) mark();
+  });
+}

@@ -1,0 +1,52 @@
+# The Worker behind /api
+
+Static pages, byte ranges for the videos of the site (`src/index.js`), and `/api` for the time attack (`src/api.ts`, `src/session.ts`, `src/discord.ts`). Cloudflare Worker with a D1 database and an R2 bucket.
+
+## How a time comes about
+
+1. Discord login (`identify guilds.members.read`). Only members of our server get a session: a signed cookie, 7 days, no table.
+2. `/time-attack/submit/`: the form and two videos (the drone's own recording, a view from outside), at most 1 GB each, three flights a day. The browser checks that it can decode both, takes the recording place and the camera model out, then sends parts of 16 MB through the Worker into R2.
+3. One forum post for each flight. The claimed time is not in the post and is not given to people who measure.
+4. The post links to `/time-attack/measure/?entry=ID`, which opens the recording for members.
+5. People with the timer role send their marks, or a reason why the flight does not count, once each, never for their own flight. The Worker works out the times from the marks. Nobody sees numbers before the flight is settled, the organiser neither.
+6. `src/verdict.ts` decides: two people within one frame settle it (mean), three when they differ or when it would be the fastest on the board (the middle one, if another is within a frame of it). Two "does not count" reject it. What three cannot settle goes to the organiser, who takes one person's time. The organiser can also take any flight off.
+7. A verified flight is on the board, and public with both videos at `/time-attack/flight/?id=ID`. One row for each Discord account, not for each typed name. Withdrawn or taken off: gone at once.
+
+The first message of the post always shows the state and who measured; at the end the thread says who measured what. Everything goes through `outbox` and `sync()`: if Discord is down it is sent later by the schedule, every ten minutes.
+
+That nobody touches the sticks cannot be seen in a video. The entrant declares it.
+
+`/time-attack/videos/` tells people who sees their videos, what is kept and how it goes away. It must stay true: change it together with `src/api.ts`.
+
+## The other laps, found by the program
+
+`../src/lib/autolap.ts`: from one mark it looks for the same view in the rest of the recording, in the browser of the person who measures. Sure places get a mark, others are only offered, and a person checks every one. Tried on 76 of our own flights against their logs: 224 of 249 later passes found, none at a wrong place, half within 5 ms, at most 29 ms off. The pass after takeoff is never found. Not tried on recordings of other people yet.
+
+## Flights prepared by an AI agent
+
+The submit page gives a text to paste to an agent (`../src/lib/agent.ts`), with a key for that Discord account (only its hash is kept, 30 days, one for each person). With `Authorization: Bearer` the API only makes an entry, takes its parts and puts it up for review: the agent cannot send, read or delete. Its person opens `/time-attack/submit/?review=ID`, sees everything, confirms and sends with their own login. Reviews are kept for 14 days, at most five for each person; uploads given up for two days.
+
+Agents run `/time-attack/send-flight.mjs` (`../tools/send-flight.ts`, built by `../scripts/agent-script.mjs`). Optional flight data (`../src/lib/log.ts`: laps, passes, path, details) is hidden from the people who measure and public with the verified flight.
+
+## Open data
+
+No login, readable from other websites, described for agents in `/llms.txt`: `/api/courses`, `/api/courses/ID`, `/api/ranking`, `/api/ranking/ID`, `/api/public/ID`.
+
+## Try it by hand
+
+`npm ci` here, build the site, then `test/practice.sh`: http://localhost:4352 is the site, http://localhost:4350 shows what would be on Discord. The login asks who you are: entrant, three timers, organiser.
+
+## Tests
+
+`npm ci` here and `SITE=http://localhost:4332 npm run build` in the folder above, then `test/run.sh`. It makes its videos with ffmpeg, starts a local Worker and a stand-in for Discord, and drives Google Chrome without a window (another path: `CHROME=...`). Needs macOS or Linux with zsh, ffmpeg and lsof.
+`test/recordings/` holds two real recordings of our drone with the lap marks of its flight log, for `test/autolap.mjs`. `REAL=phone.mov node --test test/scrub.test.ts` tries a real recording of a phone.
+
+No file over 25 MiB may be in `dist/`, or the Worker does not start. Do not build while a Worker runs on the same `dist/`: it is empty for a moment and the Worker stops.
+
+## A copy of your own
+
+1. Discord Developer Portal: an application. OAuth2 redirect: `<SITE_URL>/api/callback` for every address in use.
+2. Its bot in your server, with View Channel, Send Messages, Send Messages in Threads, Read Message History and Manage Threads on the forum.
+3. A forum channel with the tags `Waiting`, `Measuring`, `Verified`, `Rejected`, `Withdrawn` and one for each course, and a role for the people who measure. `test/discord-setup.mjs` makes both.
+4. In `cloudflare.config.ts` your name, domain and Discord ids. `DISCORD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN` and `SESSION_SECRET` (32 random characters or more) are secrets and never belong in a file that git sees.
+5. Copy `static/_headers` and `static/robots.txt` into `dist/` to keep the site out of search engines. `cf deploy --dry-run`, then `cf deploy`.

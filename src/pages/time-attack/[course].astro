@@ -1,0 +1,6 @@
+---
+import Course from "../../views/Course.astro";
+import { courses } from "../../lib/courses";
+export const getStaticPaths = () => courses.map((course) => ({ params: { course: course.id }, props: { course } }));
+---
+<Course lang="en" course={Astro.props.course} />

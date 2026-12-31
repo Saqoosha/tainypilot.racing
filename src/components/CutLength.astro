@@ -1,0 +1,25 @@
+---
+// One edge between two fittings, 1 in = 22 units. The outline of the fittings is only a picture; the lengths are to scale.
+import { pick, type Lang } from "../i18n/lang";
+const L = pick(Astro.props.lang as Lang);
+const u = 22, stop = 0.5625 * u, mouth = 1.5625 * u, c1 = 60, c2 = c1 + 24 * u, y = 92, r = (1.05 * u) / 2, R = r + 5;
+---
+<svg viewBox="30 0 590 190" fill="none" role="img" aria-label={L("One edge. The pipe is 58.1 cm long. It stops 14.3 mm from the centre of the fitting at each end. Centre to centre that makes 61 cm.", "1辺の図。パイプは 58.1 cm。両端は継手の中心から 14.3 mm で止まります。中心どうしで 61 cm になります。")}>
+  <rect x={c1 + stop} y={y - r} width={22.875 * u} height={2 * r} fill="#c9c6bd" />
+  {[[c1, 1], [c2, -1]].map(([c, s]) => (
+    <g stroke="#1d1d1f" stroke-width="2">
+      <path d={`M${c - s * R} ${y - R}H${c + s * mouth}V${y + R}H${c + s * R}V${y + 58}H${c - s * R}Z`} fill="#ffd21f" fill-opacity=".55" />
+      <line x1={c + s * stop} x2={c + s * stop} y1={y - r} y2={y + r} />
+    </g>
+  ))}
+  <g class="dim">
+    {[c1, c2].map((c) => <line x1={c} x2={c} y1="22" y2={y + 74} stroke-dasharray="4 4" />)}
+    <line x1={c1} x2={c2} y1="34" y2="34" /><circle cx={c1} cy="34" r="3" /><circle cx={c2} cy="34" r="3" />
+    <text x="325" y="24" text-anchor="middle">{L("61 cm (24 in) centre to centre", "中心どうしで 61 cm(24 in)")}</text>
+    <line x1={c1 + stop} x2={c2 - stop} y1={y} y2={y} /><circle cx={c1 + stop} cy={y} r="3" /><circle cx={c2 - stop} cy={y} r="3" />
+    <text x="325" y={y - 18} text-anchor="middle">{L("pipe 58.1 cm (22 7/8 in)", "パイプ 58.1 cm(22 7/8 in)")}</text>
+    <line x1={c1 + stop / 2} y1={y + 6} x2={c1 + 34} y2="140" />
+    <text x={c1 + 40} y="150">{L("14.3 mm (9/16 in) from the centre", "中心からパイプの端まで")}</text>
+    <text x={c1 + 40} y="174">{L("to the end of the pipe, at both ends", "14.3 mm(9/16 in)、両端とも")}</text>
+  </g>
+</svg>

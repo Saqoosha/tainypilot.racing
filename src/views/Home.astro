@@ -1,0 +1,100 @@
+---
+import Base from "../layouts/Base.astro";
+import Panel from "../components/Panel.astro";
+import Flights from "../components/Flights.astro";
+import Film from "../components/Film.astro";
+import Figure from "../components/Figure.astro";
+import Board from "../components/Board.astro";
+import Author from "../components/Author.astro";
+import { courses, letters, newest as c, onlyUs, setOf } from "../lib/courses";
+import { LINKS, path, pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang }
+const { lang } = Astro.props, L = pick(lang);
+const set = setOf(c), others = courses.filter((x) => x !== c).slice(0, 5);
+const steps: [string, string, string][] = [
+  ["red", L("See", "見る"), L("A neural network finds the corners of the gates or the joints of the pipes. A second program compares points of the background with a map of the room.", "ニューラルネットワークが、ゲートの角やパイプのジョイントを見つけます。別のプログラムが、背景の点を部屋の地図と照合します。")],
+  ["yellow", L("Estimate", "推定する"), L("A filter joins both with the sticks that were sent. It always has a current guess of where the drone is.", "フィルターが、その結果と送ったスティックの値を合わせます。機体の今の位置を推定し続けます。")],
+  ["cyan", L("Decide", "決める"), L("The policy, a second neural network, reads that state and gives throttle, roll, pitch and yaw, 100 times a second. It never sees the picture.", "ポリシーというもう1つのニューラルネットワークが、その状態を読みます。スロットル、ロール、ピッチ、ヨーを毎秒100回出します。映像は見ていません。")],
+  ["green", L("Fly", "飛ばす"), L("The sticks go out over a normal racing radio link. The flight controller on the drone turns them into motor speeds.", "スティックの値を、レース用の普通の無線で送ります。機体の FC が、それをモーターの回転数に変えます。")],
+];
+const yes = L("Given", "渡す"), no = L("No", "なし");
+const checks: [string, boolean][] = [
+  [L("Place and size of every gate", "すべてのゲートの位置と大きさ"), true],
+  [L("Map of the room, made from a video walk", "部屋の地図(歩いて撮った動画から作成)"), true],
+  [L("Model of the drone itself", "機体そのもののモデル"), true],
+  [L("Any other sensor for the position", "位置を知るためのほかのセンサー"), false],
+  [L("Human pilot", "人間のパイロット"), false],
+];
+---
+<Base lang={lang} page="/" title={L("tAInyPilot: a 65 mm drone that races by itself", "tAInyPilot: AI が操縦する、65 mm のレースドローン")} description={L("A stock 65 mm whoop flies a race course by itself. A laptop looks at the drone's camera picture and moves the sticks.", "市販の 65 mm ドローンが、レースコースを自分で飛びます。ノート PC が機体のカメラ映像を見て、スティックを動かします。")}>
+  <div class="grid">
+    <section class="panel lead split w12">
+      <div class="body">
+        <p class="l">{L("Autonomous whoop racing", "自律飛行の Whoop レース")}</p>
+        <h1 set:html={L(`A 65 <span class="u">mm</span> drone that races by itself`, `AI が操縦する、<br>65 <span class="u">mm</span> のレースドローン`)} />
+        {lang === "en" && <p class="kata" aria-hidden="true">タイニーパイロット</p>}
+        <div><p>{L("tAInyPilot makes a small whoop race by itself. A laptop beside the course looks at the camera picture and moves the sticks in place of a pilot. The drone is a stock BETAFPV Air65 for now, about 24 g with its battery. It is the only type flown so far, but the system is not made for the Air65 alone.", "tAInyPilot は、AI が小さな Whoop を操縦してレースをするシステムです。コース横のノート PC がカメラ映像を見て、パイロットの代わりにスティックを動かします。今の機体は市販の BETAFPV Air65(バッテリー込みで約 24 g)です。まだこの機種しか飛ばしていませんが、Air65 専用ではありません。")}</p>
+        <p class="acts"><a class="btn yellow" href={path(lang, "/time-attack/")}>{L("Time attack", "タイムアタック")}</a> <a class="btn" href="#film">{L("Watch the film", "紹介動画を見る")}</a></p></div>
+      </div>
+      <span class="stamp" aria-hidden="true">{L("No human pilot", "AI が操縦")}</span>
+    </section>
+    <Flights lang={lang} n={1} class="w12" courses={[...courses].reverse()} first="cube-0" link />
+
+    <Panel n={2} id="how" title={L("How tAInyPilot flies", "tAInyPilot が飛ぶしくみ")} sub={L("フライト", "HOW IT FLIES")} class="w7" flush>
+      <ol class="steps">{steps.map(([col, t, x], i) => <li><b class={col} aria-hidden="true">{i + 1}</b><div><h3>{t}</h3><p>{x}</p></div></li>)}</ol>
+    </Panel>
+    <Panel n={3} id="before" title={L("Before the race", "レースの前")} sub={L("プリフライト", "PRE-FLIGHT")} class="w5">
+      <ul class="checks">{checks.map(([t, ok]) => <li><span>{t}</span><b class={ok ? "lime" : "red"}>{ok ? yes : no}</b></li>)}</ul>
+      <p>{L("The drone does not discover the course. It has to be told where everything stands.", "機体がコースを自分で見つけるわけではありません。どこに何があるかは、先に教えます。")}</p>
+      <p>{L("In flight, the video is the laptop's only view of the world. The flight controller uses its own gyro, and the battery voltage comes back over the radio.", "飛行中、ノート PC が外の様子を知る手段は映像だけです。FC は自分のジャイロを使い、バッテリー電圧は無線で戻ってきます。")}</p>
+    </Panel>
+
+    <Panel n={4} id="film" title={L("The film", "紹介動画")} sub={L("フィルム", "FILM")} class="w7" flush>
+      <Film id={LINKS.film} label={L("Play the film", "動画を再生")} poster="/media/film.jpg" />
+      <p class="cap" set:html={L(`What the drone sees, how it learnt to fly, and its real flights.`, `機体が見ている映像、飛び方の学習、実際のフライトを紹介します。`)} />
+    </Panel>
+    <div class="w5 stack">
+      <Panel n={5} id="training" title={L("Training", "学習")} sub={L("トレーニング", "TRAINING")}>
+        <p>{L("The policy learnt to fly in a simulator. Thousands of simulated drones fly the course at the same time on one graphics card. They get points for progress and lose points for crashes.", "ポリシーは、シミュレーターの中で飛び方を覚えました。1枚の GPU の上で、何千機ものドローンが同時にコースを飛びます。前に進めば点が増え、クラッシュすれば減ります。")}</p>
+      </Panel>
+      <Panel n={6} id="open" title={L("Not solved", "まだできないこと")} sub={L("ミカイケツ", "NOT SOLVED")}>
+        <p>{L("It does not always finish. With its fastest policy on the oval, six of ten flights finished their ten laps.", "いつも完走できるわけではありません。オーバルでいちばん速いポリシーは、10ラップを10回飛んで6回完走しました。")}</p>
+        <p>{L("After a hit during a race, the flight usually ends there. And it cannot fly without a map.", "レース中に何かに当たると、たいていそこで終わります。地図なしでは飛べません。")}</p>
+      </Panel>
+    </div>
+
+    <section class="strip w12" id="attack">
+      <h2>{L("Time attack", "タイムアタック")}</h2>
+      <p>{L("Courses that you can build at home, and everybody's lap times on them. For drones that fly by themselves, without a human pilot.", "家に作れるコースと、みんなのラップタイムの一覧です。人が操縦せず、自分で飛ぶドローンのためのものです。")}</p>
+      <p class="acts"><a class="btn yellow" href={path(lang, "/time-attack/")}>{L("All courses", "コース一覧")}</a></p>
+    </section>
+    <Panel n={7} id="newest" title={L(`Newest course: ${c.name}`, `最新コース: ${c.name}`)} sub={L("コース", "COURSE")} class="w7" flush>
+      <Figure lang={lang} course={c} />
+    </Panel>
+    <Panel n={8} id="times" title={L("Everybody's times", "みんなのタイム")} sub={L("リザルト", "RESULTS")} class="w5" flush>
+      <div class="pad">
+        <p class="letters">{letters(c).join(" ")}</p>
+        <p>{c.summary[lang]}</p>
+        <Author lang={lang} course={c} />
+        <p><span class="l">{L("You need", "必要なもの")}</span> <a href={path(lang, set.page)}>{set.name[lang]}</a></p>
+      </div>
+      <section class="boardof"><h3>{L("Three laps in a row", "連続3ラップ")}</h3><Board lang={lang} course={c} laps="3" short /></section>
+      <section class="boardof"><h3>{L("Ten laps in a row", "連続10ラップ")}</h3><Board lang={lang} course={c} laps="10" short /></section>
+      <div class="pad">
+        {onlyUs(c) && <p data-alone={c.id}>{L("The board is open. So far it only has times from Saqoosha, who builds tAInyPilot.", "参加者を募集中です。今のところ、載っているのは、tAInyPilot を作っている Saqoosha のタイムだけです。")}</p>}
+        <p class="acts"><a class="btn yellow" href={path(lang, `/time-attack/${c.id}/`)}>{L("Course, rules and times", "コース・ルール・タイム")}</a></p>
+        <p>{L("More courses:", "ほかのコース:")} {others.map((x, i) => <>{i > 0 && " / "}<a href={path(lang, `/time-attack/${x.id}/`)}>{x.name}</a></>)}</p>
+      </div>
+    </Panel>
+
+    <Panel n={9} id="yours" title={L("Build your own", "自分で作る")} sub={L("ビルド", "BUILD")} class="w12" livery>
+      <div class="cols">
+        <p>{L("The code that flies the drone is private and will stay private. Building an AI drone yourself is the most fun part of it. We share what we learnt: the ideas, the measurements and the mistakes.", "ドローンを飛ばすコードは公開していませんし、これからも公開しません。AI ドローンは、自分で作るところがいちばん面白いからです。代わりに、考え方、測った値、失敗を共有します。")}</p>
+        <div>
+          <p set:html={L(`Ask the bot on our <a href="${LINKS.discord}">Discord server</a>. It answers from what we wrote down. People show what they built in #show-your-build and their flights in #flight-videos.`, `<a href="${LINKS.discord}">Discord サーバー</a>のボットに質問してください。私たちが書きためた記録をもとに答えます。作ったものは #show-your-build、飛んだ動画は #flight-videos に投稿できます。`)} />
+          <p set:html={L(`One tool is open: <a href="${LINKS.ghostline}">ghostline</a> finds a drone's path from its goggle recording. The code of this website is <a href="${LINKS.source}">on GitHub</a>.`, `公開しているツールも1つあります。<a href="${LINKS.ghostline}">ghostline</a> は、ゴーグルの録画からドローンの軌跡を求めます。このサイトのコードは <a href="${LINKS.source}">GitHub</a> にあります。`)} />
+        </div>
+      </div>
+    </Panel>
+  </div>
+</Base>

@@ -1,0 +1,28 @@
+{ "id": "cube-1", "name": "CUBE 1", "added": "2026-12-26", "obstacles": "cube61", "author": { "name": "@ailotfpv", "url": "https://www.instagram.com/ailotfpv/", "video": "https://www.instagram.com/reel/DhT9FUbPode/", "time": "0.99", "note": { "en": "We do not know the size of that cube, so this time is not on the board.", "ja": "キューブの大きさがわからないので、一覧には載せていません。" } },
+  "summary": { "en": "One flat figure eight through the four sides. No loop, and the shortest lap of the four cube courses.", "ja": "4つの側面を1回ずつ通る、平らな8の字です。ループはありません。キューブの4コースの中で、ラップがいちばん短いコースです。" },
+  "results": [
+    {
+      "builder": "Saqoosha",
+      "drone": "BETAFPV Air65 Champion",
+      "date": "2026-12-26",
+      "times": { "1": "0.92", "3": "2.82", "10": "9.40" },
+      "video": null,
+      "timing": "estimate",
+      "computer": { "en": "On the ground: laptop, MacBook Pro M1 Max", "ja": "地上のノート PC(MacBook Pro M1 Max)" },
+      "sensors": { "en": "The drone's FPV camera. The flight controller uses its own gyro.", "ja": "機体の FPV カメラ。FC は自分のジャイロを使います。" },
+      "knows": { "en": "A map of the room and the place of the cube", "ja": "部屋の地図とキューブの位置" }
+    }
+  ],
+  "video": {
+    "files": "/media/courses/cube-1",
+    "date": "2026-12-26",
+    "laps": 10
+  },
+  "order": [
+    { "opening": "A", "at": 0, "text": { "en": "The lap starts here. In through A.", "ja": "ラップのスタート。A から入ります。" } },
+    { "opening": "C", "at": 7, "text": { "en": "Straight across and out through C.", "ja": "まっすぐ抜けて、C から出ます。" } },
+    { "opening": "D", "at": 15, "text": { "en": "Right turn outside, in through D.", "ja": "外側を右に回って、D に入ります。" } },
+    { "opening": "B", "at": 22, "text": { "en": "Out through B. A left turn leads back to A and the next lap.", "ja": "B から出ます。左に回って A に戻ると、次のラップです。" } }
+  ],
+  "path": [[-0.103, -0.305, 0.357], [-0.066, -0.209, 0.321], [-0.039, -0.122, 0.301], [-0.014, -0.029, 0.292], [0.005, 0.041, 0.292], [0.032, 0.133, 0.301], [0.061, 0.219, 0.319], [0.098, 0.305, 0.35], [0.161, 0.401, 0.401], [0.253, 0.468, 0.46], [0.351, 0.475, 0.498], [0.435, 0.427, 0.512], [0.472, 0.363, 0.504], [0.472, 0.264, 0.472], [0.412, 0.172, 0.418], [0.305, 0.103, 0.357], [0.219, 0.069, 0.324], [0.133, 0.042, 0.303], [0.041, 0.017, 0.292], [-0.053, -0.008, 0.292], [-0.144, -0.035, 0.302], [-0.229, -0.065, 0.322], [-0.305, -0.098, 0.35], [-0.395, -0.156, 0.397], [-0.465, -0.247, 0.457], [-0.477, -0.345, 0.497], [-0.431, -0.431, 0.512], [-0.369, -0.47, 0.505], [-0.27, -0.473, 0.474], [-0.177, -0.418, 0.422]]
+}

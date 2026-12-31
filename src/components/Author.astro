@@ -1,0 +1,7 @@
+---
+import type { Course } from "../lib/courses";
+import { pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang; course: Course }
+const { lang, course } = Astro.props, L = pick(lang), a = course.author;
+---
+<p class="author"><span class="l">{L("Course by", "コース作者")}</span> <a href={a.url}>{a.name}</a></p>

@@ -1,0 +1,62 @@
+---
+import "@fontsource-variable/archivo/wght.css";
+import "@fontsource/michroma/400.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/600.css";
+import "@fontsource/dela-gothic-one/400.css";
+import "@fontsource/ibm-plex-sans-jp/400.css";
+import "@fontsource/ibm-plex-sans-jp/700.css";
+import "../styles/site.css";
+import { LINKS, path, pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang; page: string; title: string; description: string }
+const { lang, page, title, description } = Astro.props;
+const L = pick(lang), url = (l: Lang) => new URL(path(l, page), Astro.site).href;
+const nav: [string, string][] = [
+  ["/time-attack/", L("Time attack", "タイムアタック")],
+];
+const real = page !== "/404/", attack = page.startsWith("/time-attack/");
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f1efe9" />
+    {real && <link rel="alternate" hreflang="en" href={url("en")} />}
+    {real && <link rel="alternate" hreflang="ja" href={url("ja")} />}
+    {real && <link rel="alternate" hreflang="x-default" href={url("en")} />}
+    <link rel="icon" href="/app-icon-mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+  </head>
+  <body>
+    <a class="skip" href="#main">{L("Skip to the content", "本文へ")}</a>
+    <header class="top">
+      <a class="brand" href={path(lang, "/")} aria-label={L("tAInyPilot, start page", "tAInyPilot トップページ")}>
+        <img class="gate" src="/app-icon-mark.svg" width="40" height="40" alt="" /><img class="word" src="/tainypilot-wordmark.svg" width="520" height="160" alt="" />
+      </a>
+      <nav aria-label={L("Main", "メイン")}>
+        {nav.map(([href, label]) => <a href={path(lang, href)} aria-current={page === href ? "page" : page.startsWith(href) ? "true" : undefined}>{label}</a>)}
+        <a href={LINKS.discord}>Discord</a>
+      </nav>
+      {attack && <a class="chip lime beta" href={path(lang, "/time-attack/#beta")}>Beta</a>}
+      <p class="langs" role="group" aria-label={L("Language", "言語")}>
+        {(["en", "ja"] as Lang[]).map((l) => <a href={path(l, real ? page : "/")} lang={l} hreflang={l} aria-current={l === lang ? "true" : undefined}>{l === "en" ? "EN" : "日本語"}</a>)}
+      </p>
+      <div class="mark" aria-hidden="true"></div>
+    </header>
+    <div class="band" aria-hidden="true"><b>タイニーパイロット</b> autonomous whoop racing <b>オートノマス</b> camera picture in <b>カメライン</b> sticks out <b>スティックアウト</b> no human pilot <b>ノーパイロット</b></div>
+    <main id="main"><slot /></main>
+    <footer class="foot">
+      <p class="by"><b>Saqoosha</b><a href={LINKS.author}>saqoo.sh</a><a href={LINKS.authorX}>X</a><a href={LINKS.authorInstagram}>Instagram</a></p>
+      {attack && <p><a href={path(lang, "/time-attack/videos/")}>{L("What happens to your videos", "動画と個人情報の扱い")}</a></p>}
+      <p>{L("tAInyPilot is a personal project by Saqoosha. There is nothing to buy.", "tAInyPilot は、Saqoosha の個人プロジェクトです。売り物はありません。")}</p>
+      <p>{L("It is about racing and learning. No part of it is for weapons, military work or following people.", "レースと学びのためのプロジェクトです。武器や軍事、人の追跡には使いません。")}</p>
+    </footer>
+  </body>
+</html>

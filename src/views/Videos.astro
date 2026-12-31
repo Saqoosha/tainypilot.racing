@@ -1,0 +1,50 @@
+---
+// What happens to what people send: who sees it, where it is kept, how it goes away. Says only what the Worker really does (worker/src/api.ts); change them together.
+import Base from "../layouts/Base.astro";
+import Panel from "../components/Panel.astro";
+import { LINKS, path, pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang }
+const { lang } = Astro.props, L = pick(lang), submit = path(lang, "/time-attack/submit/");
+const when: [string, string, string][] = [
+  ["yellow", L("Waiting", "測定待ち"), L("Members of our Discord server who log in here can watch both videos. Flights that your AI agent uploaded are seen by you alone until you send them; after 14 days they are deleted.", "ログインした Discord サーバーのメンバーが、動画を2本とも見られます。AI エージェントがアップロードしたフライトは、あなたが送信するまで、あなたにしか見えません。送信しないまま14日たつと削除します。")],
+  ["green", L("Verified", "確定"), L("Everybody can watch and download both videos on this site. Your time, the name you wrote, the drone and its setup are on the board, and your Discord picture stands beside them. Flight data that you sent is public too.", "誰でも、このサイトで動画を2本とも見て、ダウンロードできます。一覧には、タイム、入力した名前、機体と構成、Discord のアイコンが載ります。フライトデータを送った場合は、それも公開します。")],
+  ["red", L("Does not count", "対象外"), L("The videos are not public. Members can still open them from the Discord post, until you withdraw the flight.", "動画は公開しません。ただし、あなたが取り下げるまでは、メンバーが Discord の投稿から開けます。")],
+  ["cyan", L("Withdrawn", "取り下げ"), L("You can withdraw a flight at any time on the page where you sent it. The videos, the flight data and the measurements are deleted at once. The Discord post stays and says that it was withdrawn. We cannot call back copies that somebody has downloaded.", "送信ページから、いつでも取り下げられます。動画、フライトデータ、測定結果は、すぐに削除します。Discord の投稿は残り、取り下げたと表示します。誰かがすでにダウンロードした動画は、取り戻せません。")],
+];
+---
+<Base lang={lang} page="/time-attack/videos/" title={L("What happens to your videos | tAInyPilot time attack", "動画と個人情報の扱い | tAInyPilot タイムアタック")} description={L("Who can see the videos you send, where they are kept and how they are deleted.", "送った動画を誰が見られるか、どこに保存するか、どう削除するかの説明です。")}>
+  <div class="grid">
+    <section class="panel lead w5">
+      <div class="body">
+        <p class="l"><a href={path(lang, "/time-attack/")}>{L("Time attack", "タイムアタック")}</a></p>
+        <h1>{L("What happens to your videos", "動画と個人情報の扱い")}</h1>
+        <p>{L("You send two videos of a flight. This page says who can see them, where they are kept and how they go away.", "フライトの動画を2本送っていただきます。誰が見られるか、どこに保存するか、どう削除するかを説明します。")}</p>
+        <p class="acts"><a class="btn yellow" href={submit}>{L("Send a flight", "フライトを送る")}</a></p>
+      </div>
+    </section>
+    <Panel n={1} id="who" title={L("Who can see them", "誰が見られるか")} sub={L("ダレガ", "WHO")} class="w7" flush livery>
+      <ol class="steps">{when.map(([c, t, x], i) => <li><b class={c} aria-hidden="true">{i + 1}</b><div><h3>{t}</h3><p>{x}</p></div></li>)}</ol>
+    </Panel>
+    <Panel n={2} id="kept" title={L("What is kept", "保存するもの")} sub={L("データ", "DATA")} class="w12">
+      <div class="cols">
+        <div>
+          <h3>{L("Videos", "動画")}</h3>
+          <p>{L("They are kept on Cloudflare, the company that also runs this site for us. Before they are sent, the page removes the recording place and the camera model from the files. What the picture itself shows stays: faces, screens, the room. Please look at your videos before you send them.", "このサイトの配信にも使っている Cloudflare に保存します。送る前に、ファイルに入っている撮影場所とカメラの機種の情報を消します。映っているものは、そのまま残ります。顔、パソコンの画面、部屋の様子などです。送る前に、動画を一度見てください。")}</p>
+        </div>
+        <div>
+          <h3>{L("Your Discord account", "Discord のアカウント")}</h3>
+          <p>{L("The login tells us your Discord id, your name, your picture and whether you are on our server. We do not get your email address, your password or your messages. With each flight and each measurement we keep the id and the name, also after a flight is withdrawn.", "ログインで受け取るのは、Discord の ID、名前、アイコン、サーバーのメンバーかどうかです。メールアドレス、パスワード、メッセージは受け取りません。フライトと測定ごとに、ID と名前を保存します。フライトを取り下げたあとも、この2つは残ります。")}</p>
+        </div>
+        <div>
+          <h3>{L("Your browser", "ブラウザ")}</h3>
+          <p>{L("One cookie keeps you logged in for seven days. The form remembers your drone in your own browser. There is no advertising and no tracking.", "Cookie は、ログインを7日間保つためだけに使います。フォームに入力した機体の情報は、お使いのブラウザの中に残ります。広告も、アクセス解析もありません。")}</p>
+        </div>
+        <div>
+          <h3>{L("Questions, or something has to go", "質問や削除の依頼")}</h3>
+          <p set:html={L(`Write to Saqoosha on our <a href="${LINKS.discord}">Discord server</a>, or on <a href="${LINKS.authorX}">X</a>. This also goes for people who can be seen in a video and do not want that, and if you want your id and name deleted.`, `<a href="${LINKS.discord}">Discord サーバー</a>か <a href="${LINKS.authorX}">X</a> で、Saqoosha に連絡してください。動画に映っていて、公開をやめてほしい方も同じです。ID と名前の削除も受け付けます。`)} />
+        </div>
+      </div>
+    </Panel>
+  </div>
+</Base>
+<style>h3 { margin: 0 0 0.3rem; } .cols { row-gap: 1.6rem; }</style>

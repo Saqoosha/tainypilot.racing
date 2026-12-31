@@ -1,0 +1,40 @@
+---
+// The 3D scan of our cube. The still stays when there is no JavaScript or no WebGL2. Nothing loads before it comes into view.
+import { pick, type Lang } from "../i18n/lang";
+const L = pick(Astro.props.lang as Lang), what = L("3D scan of our cube: grey pipes with magenta joints at the eight corners, on a round piece of grey carpet.", "私たちのキューブの 3D スキャン。灰色のパイプで、8つの角にマゼンタのジョイント。丸く切り抜いた灰色のカーペットの上に立っています。");
+---
+<figure class="scan">
+  <div class="stage">
+    <img src="/media/cube-scan.jpg" width="900" height="900" loading="lazy" alt={what} />
+    <canvas hidden tabindex="0" role="application" aria-roledescription={L("3D scan you can turn", "回せる 3D スキャン")} aria-label={what + L(" Turn it with the arrow keys. Home resets it.", " 矢印キーで回せます。Home キーで元に戻ります。")}></canvas>
+    <p class="turn l" hidden aria-hidden="true">{L("Drag to turn", "ドラッグで回転")}</p>
+  </div>
+  <figcaption>{L("3D scan of our real cube (3D Gaussian splatting).", "実物のキューブの 3D スキャン(3D Gaussian Splatting)。")}</figcaption>
+</figure>
+<script>
+  import { splats } from "../lib/splat";
+  for (const el of document.querySelectorAll<HTMLElement>(".scan")) {
+    const canvas = el.querySelector("canvas")!, img = el.querySelector("img")!, HOME = { az: 0.44, el: 0.4 };
+    let v = { ...HOME }, draw: ReturnType<typeof splats>, due = 0;
+    const paint = () => { due ||= requestAnimationFrame(() => { due = 0; draw?.(v.az, v.el); }); };
+    const turn = (a: number, e: number) => { v = { az: v.az + a, el: Math.min(1.5, Math.max(0.05, v.el + e)) }; paint(); };
+    const fit = () => { const w = Math.round(canvas.clientWidth * Math.min(devicePixelRatio || 1, 2)); if (w && w !== canvas.width) { canvas.width = canvas.height = w; draw?.(v.az, v.el); } };
+    new IntersectionObserver(async ([e], io) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const r = await fetch("/media/cube-scan.bin").catch(() => null);
+      if (!r?.ok || !(draw = splats(canvas, await r.arrayBuffer()))) return;
+      canvas.hidden = false; fit(); draw(v.az, v.el); img.style.visibility = "hidden"; el.querySelector<HTMLElement>(".turn")!.hidden = false; new ResizeObserver(fit).observe(canvas);
+    }, { rootMargin: "200px" }).observe(el);
+    canvas.addEventListener("webglcontextlost", () => { canvas.hidden = true; img.style.visibility = ""; });
+    let down: { x: number; y: number } | undefined;
+    canvas.addEventListener("pointerdown", (e) => { if (!e.button) { down = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); } });
+    canvas.addEventListener("pointermove", (e) => { if (down) { turn((e.clientX - down.x) * 0.01, (e.clientY - down.y) * 0.008); down = { x: e.clientX, y: e.clientY }; } });
+    for (const k of ["pointerup", "pointercancel"]) canvas.addEventListener(k, () => (down = undefined));
+    canvas.addEventListener("keydown", (e) => {
+      const m: Record<string, [number, number]> = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] };
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (m[e.key]) { e.preventDefault(); turn(...m[e.key]); } else if (e.key === "Home") { e.preventDefault(); v = { ...HOME }; paint(); }
+    });
+  }
+</script>

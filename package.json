@@ -1,0 +1,19 @@
+{
+  "name": "tainypilot-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build && node scripts/agent-script.mjs && node scripts/ja-spacing.mjs",
+    "serve": "node scripts/serve.mjs",
+    "check": "node scripts/check-links.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource/dela-gothic-one": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@fontsource/ibm-plex-sans-jp": "^6.0.0",
+    "@fontsource/michroma": "^6.0.0",
+    "astro": "^7.5.3",
+    "mediabunny": "^1.66.8"
+  }
+}

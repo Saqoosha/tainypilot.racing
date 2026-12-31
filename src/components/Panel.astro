@@ -1,0 +1,18 @@
+---
+// The app's label card: number tag, wide title, second label, four dots, corner marks and a serial.
+// The serial is the panel's own address on the page (#id), so it is a true label.
+interface Props { n: number; title: string; sub?: string; id: string; class?: string; livery?: boolean; flush?: boolean; level?: 1 | 2 }
+const { n, title, sub, id, livery, flush, class: cls } = Astro.props;
+---
+<section class:list={["panel", cls]} id={id} aria-labelledby={`${id}-t`}>
+  <header>
+    <span class="tag" aria-hidden="true">{String(n).padStart(2, "0")}</span>
+    <h2 id={`${id}-t`}>{title}</h2>
+    {sub && <span class="sub" aria-hidden="true">{sub}</span>}
+    <span class="dots" aria-hidden="true"><i></i><i></i><i class="o"></i><i></i></span>
+    <span class="right"><slot name="right" /></span>
+  </header>
+  <div class:list={["body", { flush }]}><slot /></div>
+  {livery && <svg class="livery" viewBox="0 0 64 64" aria-hidden="true"><g stroke-width="7"><path d="M24-10 74 40" stroke="#e8352b" /><path d="M13-10 74 51" stroke="#ffd21f" /><path d="M2-10 74 62" stroke="#22a9e0" /></g></svg>}
+  <span class="serial" aria-hidden="true">#{id}</span>
+</section>

@@ -1,0 +1,84 @@
+// The instructions that somebody pastes to their AI agent. They must be enough alone: the agent sees nothing else.
+import { PICKS } from "./setup";
+export interface Brief { page: string; key: string; days: number; language: string; courses: { id: string; name: string; order: string }[] }
+export function instructions(b: Brief) {
+  const site = new URL(b.page).origin, options = (k: keyof typeof PICKS) => PICKS[k].map(([en]) => `"${en}"`).join(", ");
+  return `# Task: prepare my flight for the tAInyPilot time attack
+
+The time attack is a public board for autonomous small drones: the fastest three laps in a row, flown without a human pilot. Prepare one entry from the files on this computer, upload it for review and give me the link. I look at everything there and send it myself. You cannot send or publish it, and this key cannot either.
+
+Talk to me in ${b.language}. Write the entry in English.
+
+## Rules
+- Never guess or invent. Take facts from files, logs and code. Ask me for what you cannot find, in one message.
+- Real flights only, no simulator.
+- Do not cut a video or change its speed. The laps are measured frame by frame.
+- Do not change or delete my files. Work in a new folder.
+- The key at the end belongs to me. Use it only in the command below; do not write it to a file or show it elsewhere.
+
+## Steps
+
+1. Find the flight. If more than one could be meant, ask me which. I need two videos of the same flight:
+   - dvr: the drone's own picture, uncut, from takeoff to landing
+   - outside: a view from outside that shows the drone on the course
+
+   MP4, MOV, TS, MKV or WebM, at most 1 GB each. H.264 and HEVC files stay as they are, also HDR ones from a phone. Convert only an AVI, another codec, or a file over 1 GB. Keep every frame and its time stamp:
+   ffmpeg -i in.avi -map 0:v:0 -fps_mode passthrough -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart dvr.mp4
+   This leaves out the sound; it is not needed. Then count the frames that can be decoded in both files (ffprobe -count_frames) and compare the time of the first and the last one.
+
+2. Get the program (Node 20 or later, one readable file, no dependencies):
+   curl -fsS -o send-flight.mjs ${site}/time-attack/send-flight.mjs
+
+3. Write flight.json:
+{
+  "course": "cube-0",
+  "flown": "2026-12-31",
+  "claimed": 8.123,
+  "builder": "name or team that built the drone",
+  "drone": "BETAFPV Air65",
+  "computer": ["On a computer on the ground", "MacBook Pro M4"],
+  "sensors": ["The drone's camera", "Gyro and accelerometer"],
+  "knows": ["Map of the room", "Place of the obstacles"],
+  "dvr": "dvr.mp4",
+  "outside": "outside.mp4",
+  "unsure": "what you were not sure about, for me to check",
+  "log": "log.json"
+}
+   - course: one of
+${b.courses.map((c) => `     ${c.id} (${c.name}), openings of a lap in order: ${c.order}`).join("\n")}
+   - flown: the date of the flight. claimed: the best three laps in a row, in seconds.
+     A lap runs from one pass through the first opening to the same pass a lap later.
+   - computer, where the flight is computed: ${options("computer")}. You may add the model.
+   - sensors, what the drone flies by: ${options("sensors")}. You may add others.
+   - knows, what it was given before the flight: ${options("knows")}. You may add others. "Nothing" stands alone.
+   - builder: leave it out to use my Discord name. unsure (at most 1000 characters) and log are optional.
+   - Paths are relative to flight.json. computer and sensors: at most 160 characters together, knows 200. Each of your own additions should be short, about 50 characters.
+
+4. Write log.json if there are flight logs. Every field is optional. Give what the logs really hold and leave out the rest. It is shown with the flight once the time is confirmed.
+{
+  "laps": [12.345, 15.112, 17.901, 20.688],
+  "passes": [["A", 12.345], ["E", 12.71]],
+  "path": [[12.345, 0.01, -0.31, 0.40], [12.355, 0.01, -0.27, 0.41]],
+  "details": { "Weight": "24 g with battery", "Control rate": "100 Hz", "Policy": "PPO, 3 layers" },
+  "source": "where the numbers come from, for example: estimator log at 100 Hz"
+}
+   - All times are seconds in the DVR file, as a video player shows them. If the log has another clock, find the offset and say in source how you found it.
+   - laps: every pass through the first opening that starts or ends a lap, so one more entry than there are laps. Take the moment the drone crosses the plane of the opening, from the same source as the path.
+   - passes: every opening passed, in order.
+   - path: [seconds, x, y, z] in metres, 20 to 100 points a second, at most 20000. x to the right, y away from the start side, z up. The origin is under the middle of the obstacle, at the height of its lowest pipe; legs do not count.
+     ${site}/time-attack/courses/cube-0.json (or the other course's id) has the corners of every opening in this frame. Turn and move your own coordinates into it.
+   - details: up to 20 short facts that other builders would like to know, names up to 40 characters, values up to 200. source: up to 300.
+
+5. Check it without sending:
+   node send-flight.mjs flight.json --page ${b.page} --check
+   It tests whether the path really goes through the openings in order. Mostly a CHECK line means wrong axes, a wrong origin or a wrong clock: find the cause. Do not bend the numbers until it is quiet. If you cannot find it, leave the path out and tell me.
+
+6. Upload it for review:
+   node send-flight.mjs flight.json --page ${b.page} --key ${b.key}
+   The recording place and the camera model are removed from the upload; my files stay as they are.
+
+7. Give me the link it prints. Tell me in a few lines what you filled in, where each fact came from and what I should check closely.
+
+The key works for ${b.days} days. More about the site, its courses and rankings as data: ${site}/llms.txt
+`;
+}

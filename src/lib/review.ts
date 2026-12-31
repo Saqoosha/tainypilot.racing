@@ -1,0 +1,46 @@
+// The part of the lap timer that belongs to a sent flight: who measured it, sending one's own measurement, and the organiser's decision.
+import type { Mark } from "./laps";
+
+export interface Flight {
+  id: string; course: string; builder: string; flown: string; status: string; need: number; mine: boolean; measured: boolean; owner: boolean; may: boolean; reason: string | null;
+  times: Record<string, number>; rows: { user: string; name: string; times?: Record<string, number>; no?: string | null }[];
+}
+const s3 = (t: number) => t.toFixed(3);
+
+export function review(T: Record<string, any>, get: () => { marks: Mark[]; step: number }) {
+  const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
+  let e: Flight | null = null, three = false;
+  const why = (r: string | null | undefined) => (r ?? "").split(",").map((x) => T.no[x] ?? x).join(", ");
+  const note = (t: string) => ($("sendsay").textContent = t);
+
+  async function load(id: string) {
+    const r = await fetch(`/api/entries/${encodeURIComponent(id)}`);
+    if (r.ok) { e = (await r.json()) as Flight; draw(); }
+    return r;
+  }
+  async function send(path: string, body: object) {
+    const r = await fetch(`/api/entries/${e!.id}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), b = await r.json().catch(() => ({}));
+    if (!r.ok) return note(T.sendErrors[b.error] ?? T.sendErrors.other);
+    note(path === "measure" ? T.thanks : ""); await load(e!.id);
+  }
+  function draw() {
+    const f = e; $("review").hidden = !f; if (!f) return;
+    $("state").textContent = (T.states[f.status] ?? f.status).replace("{n}", String(f.rows.length)).replace("{of}", String(f.need)).replace("{t}", f.times["3"] ? s3(f.times["3"]) : "").replace("{why}", why(f.reason));
+    $("people").replaceChildren(...f.rows.map((r) => {
+      const li = document.createElement("li"), b = document.createElement("b"); b.textContent = r.name; li.append(b);
+      if (r.times) li.append(` ${r.no ? why(r.no) : `${s3(r.times["3"])} s`}`);
+      if (f.owner && f.status === "check" && r.times && !r.no) { const x = document.createElement("button"); x.className = "btn"; x.textContent = T.use; x.onclick = () => send("decide", { use: r.user }); li.append(x); }
+      return li;
+    }));
+    $("sendform").hidden = !f.may;
+    $("cannot").textContent = f.may || !["waiting", "measuring"].includes(f.status) ? "" : f.mine ? T.own : f.measured ? T.already : T.role;
+    $("takeoff").hidden = !f.owner || ["rejected", "withdrawn"].includes(f.status);
+    ready();
+  }
+  const ready = () => { $<HTMLButtonElement>("sendtime").disabled = !three; $("needthree").hidden = three; };
+
+  $<HTMLFormElement>("sendform").onsubmit = (ev) => { ev.preventDefault(); const d = new FormData(ev.target as HTMLFormElement), { marks, step } = get(); send("measure", { marks: marks.map(({ t, counts }) => ({ t, counts })), step, gates: d.has("gates"), uncut: d.has("uncut"), autonomous: d.has("autonomous") }); };
+  $("sendno").onclick = () => { const no = $<HTMLSelectElement>("why").value; if (!no) return note(T.pick); if (confirm(T.sureNo)) send("measure", { no }); };
+  $("takeoffgo").onclick = () => { const no = $<HTMLSelectElement>("offwhy").value; if (!no) return note(T.pick); if (confirm(T.sureOff)) send("decide", { no }); };
+  return { load, close: () => { e = null; draw(); }, get flight() { return e; }, /** Whether the marks give three laps in a row. */ set three(v: boolean) { three = v; ready(); } };
+}

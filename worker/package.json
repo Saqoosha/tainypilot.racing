@@ -1,0 +1,1 @@
+{"name":"tainypilot-worker","private":true,"type":"module","devDependencies":{"puppeteer-core":"^26.3.0","wrangler":"^4.177.0"}}

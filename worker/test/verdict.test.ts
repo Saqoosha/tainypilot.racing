@@ -1,0 +1,15 @@
+// node --test test/verdict.test.ts
+import test from "node:test"; import assert from "node:assert/strict";
+import { agree, verdict, type Measured } from "../src/verdict.ts";
+const F = 1 / 60, m = (three: number, no: string | null = null, extra = {}): Measured => ({ user_id: "u", times: no ? {} : { "3": three, ...extra }, no, step: F });
+
+test("one measurement settles nothing", () => { assert.deepEqual(verdict([m(8.1)], 8), { state: "open", need: 2 }); assert.deepEqual(verdict([m(7.9)], 8), { state: "open", need: 3 }); assert.deepEqual(verdict([m(0, "cut")], 8), { state: "open", need: 2 }); });
+test("two that agree: their mean", () => assert.deepEqual(verdict([m(8.1), m(8.1 + F)], 8), { state: "verified", times: { "3": 8.108 } }));
+test("two that differ by two frames: a third", () => assert.deepEqual(verdict([m(8.1), m(8.1 + 2 * F)], 8), { state: "open", need: 3 }));
+test("a first place needs three, also on an empty board", () => { assert.deepEqual(verdict([m(7.9), m(7.9)], 8), { state: "open", need: 3 }); assert.deepEqual(verdict([m(9), m(9)], null), { state: "open", need: 3 }); assert.deepEqual(verdict([m(7.9), m(7.9), m(7.9)], 8), { state: "verified", times: { "3": 7.9 } }); });
+test("one of three counted wrongly: the middle", () => assert.deepEqual(verdict([m(8.1), m(10.7), m(8.1 + F)], 8), { state: "verified", times: { "3": 8.117 } }));
+test("three different ones: the organiser", () => assert.deepEqual(verdict([m(8.1), m(8.4), m(8.9)], 8), { state: "check" }));
+test("two say no", () => { assert.deepEqual(verdict([m(0, "cut"), m(0, "cut")], 8), { state: "rejected", reason: "cut" }); assert.deepEqual(verdict([m(0, "cut"), m(8.1), m(0, "gate")], 8), { state: "rejected", reason: "cut,gate" }); });
+test("one says no, two agree", () => { assert.deepEqual(verdict([m(0, "cut"), m(8.1)], 8), { state: "open", need: 3 }); assert.deepEqual(verdict([m(0, "cut"), m(8.1), m(8.1)], 8).state, "verified"); assert.deepEqual(verdict([m(0, "cut"), m(7.9), m(7.9)], 8), { state: "check" }); });
+test("the other boards only with agreement", () => assert.deepEqual(verdict([m(8.1, null, { "1": 2.6, "10": 27 }), m(8.1, null, { "1": 2.7 })], 8), { state: "verified", times: { "3": 8.1 } }));
+test("agree", () => { assert.equal(agree([1], 1), null); assert.equal(agree([1, 2, 2.01], 0.1), 2); assert.equal(agree([1, 2, 3], 0.1), null); });
