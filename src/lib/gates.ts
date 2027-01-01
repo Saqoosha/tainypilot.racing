@@ -18,7 +18,7 @@ export function checkLaps<P extends Pass>(passes: P[], starts: number[], order: 
 }
 
 /** Where in the order each pass is. A pass that does not fit is taken as the next one in the order with that letter, so one missed opening does not shift the rest. */
-const places = (passes: Pass[], order: string[]) => { let k = -1; return [...passes].sort((a, b) => a.t - b.t).map((p) => { for (let j = 1; j <= order.length; j++) if (order[(k + j) % order.length] === p.o) { k = (k + j) % order.length; break; } return k; }); };
+export const places = (passes: Pass[], order: string[]) => { let k = -1; return [...passes].sort((a, b) => a.t - b.t).map((p) => { for (let j = 1; j <= order.length; j++) if (order[(k + j) % order.length] === p.o) { k = (k + j) % order.length; break; } return k; }); };
 /** The opening that comes after the passes so far. */
 export const nextOpening = (passes: Pass[], order: string[]) => order[((places(passes, order).at(-1) ?? -1) + 1) % order.length];
 /** The passes at which a lap starts: the first place of the order, not every pass through that opening. */

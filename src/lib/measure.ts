@@ -4,7 +4,7 @@ import { SIZE, SMALL, look, moving, passes } from "./autolap";
 import { pair } from "./pair";
 import { remote } from "./remote";
 import { allowing } from "./allow";
-import { checkLaps, lapStarts, nextOpening, type Pass } from "./gates";
+import { checkLaps, lapStarts, nextOpening, places, type Pass } from "./gates";
 import { bestRow, lapsOf, oddLaps, spacing, type Mark } from "./laps";
 import { review } from "./review";
 
@@ -87,7 +87,7 @@ export function start(root: HTMLElement) {
     $("sec").textContent = s3(times[shown] - times[0]); $("frame").textContent = `${T.frame} ${shown + 1} / ${times.length}`;
     if (document.activeElement !== seek || playing) seek.value = String(at);
     [...$("marks").children].forEach((li, k) => li.classList.toggle("now", marks[k]?.i === shown));
-    if (order.length) $("passed").textContent = `${T.passed.replace("{o}", coming())} (G)`;
+    where(); if (order.length) $("passed").textContent = `${T.passed.replace("{o}", coming())} (G)`;
     const near = beside1(); $("movemark").hidden = near < 0 || !!playing; if (near >= 0) $("movemark").textContent = T.moveIt.replace("{n}", String(near + 1));
     for (const b of openers) b.setAttribute("aria-pressed", String(opens.some((p) => p.i === shown && p.o === b.dataset.open)));
   }
@@ -114,7 +114,23 @@ export function start(root: HTMLElement) {
   const go = (i: number) => { if (!times.length) return; at = Math.max(0, Math.min(times.length - 1, i)); seek.value = String(at); show(); };
   const say = (t: string) => { $("say").textContent = t; };
 
-  const both = pair(root, T, () => (shown >= 0 && times.length ? times[shown] : null), () => stop(), (t) => go(indexAt(t)));
+  const both = pair(root, T, () => (shown >= 0 && times.length ? times[shown] : null), () => stop(), (t) => go(indexAt(t)), () => cube());
+  /** The cube stands beside the two videos where there is room for it, otherwise in its own place further down. */
+  const roomy = matchMedia("(min-width: 60rem)"), figure = () => $("measure").querySelector<HTMLElement>("#cubeslot .fig3") ?? $("side").querySelector<HTMLElement>("[data-course]:not([hidden]) .fig3");
+  function cube() {
+    const old = $("cubeslot").querySelector<HTMLElement>(".fig3"), now = [...$("side").querySelectorAll<HTMLElement>("[data-course]")].find((d) => !d.hidden), here = root.classList.contains("sidebyside") && roomy.matches && !!now;
+    if (old && (!here || old.dataset.home !== now!.dataset.course)) $("side").querySelector(`[data-course="${old.dataset.home}"]`)!.prepend(old);
+    const fig = here ? now!.querySelector<HTMLElement>(".fig3") : null; if (fig) { fig.dataset.home = now!.dataset.course; $("cubeslot").append(fig); }
+    root.classList.toggle("withcube", here);
+  }
+  roomy.addEventListener("change", cube);
+  /** Tells the cube where the drone is: after which opening, and how far on the way to the next one where that is marked too. */
+  let told = "";
+  function where() {
+    if (!order.length || shown < 0) return; const p = [...opens].sort((a, b) => a.t - b.t), k = places(p, order), j = p.filter((x) => x.i <= shown).length - 1, step = j < 0 ? -1 : k[j], then = (step + 1) % order.length;
+    const part = j >= 0 && p[j + 1] && k[j + 1] === then ? (times[shown] - p[j].t) / (p[j + 1].t - p[j].t) : undefined, d = { step, next: order[then], part }, key = JSON.stringify([d, j]);
+    if (key !== told) { told = key; figure()?.dispatchEvent(new CustomEvent("where", { detail: d })); }
+  }
   function stop() { const was = playing; playing = 0; $("play").textContent = T.play; if (was && shown >= 0 && times.length) { label(); both.stop(times[shown]); } }
   async function play() {
     if (!sink) return;
@@ -302,7 +318,7 @@ export function start(root: HTMLElement) {
   function beside(course?: string, src?: string) {
     $("outside").hidden = $("side").hidden = !src; out.hidden = false; $("outno").hidden = true; both.reset(!!src);
     order = (course && JSON.parse($("gates").dataset.orders!)[course]) || []; $("gates").hidden = !order.length; for (const b of openers) b.hidden = !order.includes(b.dataset.open!);
-    for (const d of $("side").querySelectorAll<HTMLElement>("[data-course]")) d.hidden = d.dataset.course !== course;
+    for (const d of $("side").querySelectorAll<HTMLElement>("[data-course]")) d.hidden = d.dataset.course !== course; told = ""; cube();
     if (src) { $<HTMLAnchorElement>("outget").href = src; out.src = src; } else if (out.hasAttribute("src")) { out.removeAttribute("src"); out.load(); }
   }
   out.onerror = () => { if (out.hasAttribute("src")) { both.reset(false); out.hidden = true; $("outno").hidden = false; } };
@@ -359,7 +375,7 @@ export function start(root: HTMLElement) {
   addEventListener("keydown", (e) => {
     if (!sink || e.metaKey || e.ctrlKey || e.altKey) return;
     // The other video and the figure have arrows and space of their own; letters always mark.
-    const on = e.target as HTMLElement; if (on.closest("select") || (on.closest("#side") && (e.key === " " || e.key.length > 1))) return;
+    const on = e.target as HTMLElement; if (on.closest("select") || (on.closest("#side, #cubeslot") && (e.key === " " || e.key.length > 1))) return;
     const arrow = e.key === "ArrowLeft" || e.key === "," ? -1 : e.key === "ArrowRight" || e.key === "." ? 1 : 0;
     if (arrow) { e.preventDefault(); stop(); go(at + arrow * (e.shiftKey ? 10 : 1)); }
     else if (e.key === " " && !on.closest("button, a, label, input[type=checkbox]")) { e.preventDefault(); play(); }
