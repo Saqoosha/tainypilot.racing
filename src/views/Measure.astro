@@ -2,7 +2,7 @@
 // The lap timer: opens a video file in the browser, steps through its frames and works out the laps. Nothing is uploaded.
 import Base from "../layouts/Base.astro";
 import Panel from "../components/Panel.astro";
-import { path, pick, type Lang } from "../i18n/lang";
+import { LINKS, path, pick, type Lang } from "../i18n/lang";
 interface Props { lang: Lang }
 const { lang } = Astro.props, L = pick(lang);
 const how: [string, string, string][] = [
@@ -28,7 +28,7 @@ const T = {
   sureNo: L("Send that this flight does not count?", "このフライトは対象外、と送りますか。"), sureOff: L("Take this flight off?", "このフライトを取り下げますか。"),
   thanks: L("Thank you. Your measurement is saved.", "ありがとうございます。測定結果を保存しました。"),
   own: L("This is your own flight. Others measure it.", "これはあなたのフライトです。ほかの人が測ります。"), already: L("You have measured this flight.", "このフライトは測定済みです。"),
-  role: L("Only people with the timer role on Discord can send a measurement. If you want to help, write in #time-attack-chat on our server.", "測定結果を送れるのは、Discord でタイマーのロールを持つ人だけです。手伝ってくださる方は、サーバーの #time-attack-chat に書いてください。"),
+  role: L(`Only people with the timer role on Discord can send a measurement. If you want to help, write in <a href="${LINKS.chat}">#time-attack-chat</a> on our server.`, `測定結果を送れるのは、Discord でタイマーのロールを持つ人だけです。手伝ってくださる方は、サーバーの <a href="${LINKS.chat}">#time-attack-chat</a> に書いてください。`),
   sendErrors: {
     discord: L("Discord does not answer, so your role could not be checked. Please send again in a minute.", "Discord が応答しないため、ロールを確認できませんでした。1分ほど待って、もう一度送ってください。"),
     role: L("You do not have the timer role on Discord.", "Discord のタイマーのロールがありません。"), again: L("You have measured this flight, or it was settled meanwhile. Please reload the page.", "測定済みか、その間に結果が確定しました。ページを開き直してください。"),

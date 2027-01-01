@@ -24,6 +24,7 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
     note(path === "measure" ? T.thanks : ""); await load(e!.id);
   }
   function draw() {
+    // "cannot" holds only our own sentences, one of them with a link.
     const f = e; $("review").hidden = !f; if (!f) return;
     $("state").textContent = (T.states[f.status] ?? f.status).replace("{n}", String(f.rows.length)).replace("{of}", String(f.need)).replace("{t}", f.times["3"] ? s3(f.times["3"]) : "").replace("{why}", why(f.reason));
     $("people").replaceChildren(...f.rows.map((r) => {
@@ -33,7 +34,7 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
       return li;
     }));
     $("sendform").hidden = !f.may;
-    $("cannot").textContent = f.may || !["waiting", "measuring"].includes(f.status) ? "" : f.mine ? T.own : f.measured ? T.already : T.role;
+    $("cannot").innerHTML = f.may || !["waiting", "measuring"].includes(f.status) ? "" : f.mine ? T.own : f.measured ? T.already : T.role;
     $("takeoff").hidden = !f.owner || ["rejected", "withdrawn"].includes(f.status);
     ready();
   }

@@ -8,6 +8,8 @@ export const day = (lang: Lang, d: string) =>
 
 export const LINKS = {
   discord: "https://discord.gg/s2NaAqn3Dh",
+  /** An invite that opens #time-attack-chat, also for people who are members already. */
+  chat: "https://discord.gg/GESHughtfF",
   author: "https://saqoo.sh",
   authorX: "https://x.com/Saqoosha",
   authorInstagram: "https://www.instagram.com/saqoosha/",

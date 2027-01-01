@@ -33,6 +33,7 @@ try {
   for (const i of at.slice(0, 4)) { await pg.evaluate((i) => { const s = document.getElementById("seek"); s.value = i; s.dispatchEvent(new Event("input")); }, i); await pg.waitForFunction((i) => document.getElementById("frame").textContent.startsWith(`Frame ${i + 1} `), { timeout: 5000 }, i); await pg.keyboard.press("m"); }
   await pg.evaluate(() => document.querySelectorAll("#sendform input").forEach((x) => (x.checked = true))); await (await pg.$("#check")).screenshot({ path: "review.png" });
   await pg.evaluate(() => document.getElementById("sendtime").click()); await pg.waitForFunction(() => document.getElementById("sendsay").textContent && document.getElementById("sendform").hidden, { timeout: 5000 });
+  { const g = await br.newPage(); await g.goto(`${SITE}/time-attack/`); ok("links to the chat", (await g.$$eval('a[href*="discord.gg/GESHughtfF"]', (l) => l.length)) === 3); await g.close(); }
   ok("page: sent", (await txt("sendsay")).startsWith("Thank you") && (await txt("state")) === "Measured by 1 of 2 people." && (await txt("people")) === "bob", (await txt("state")) + (await txt("people")));
   let d = await discord(); ok("thread names who measured, no number", say(d, a.thread).join() === `<@1002${run}> measured this flight (1 of 2).`, say(d, a.thread)); ok("tag Measuring", tags(d, a.thread) === "t0,t2", tags(d, a.thread));
   ok("first message", first(d, a.thread)[0] === "**Status: Measured by 1 of 2**" && first(d, a.thread)[1] === `Measured by: <@1002${run}>`, first(d, a.thread).slice(0, 2));
