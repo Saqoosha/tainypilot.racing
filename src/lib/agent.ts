@@ -25,12 +25,13 @@ ${b.key ? "- The key at the end belongs to me. Use it only in the command below;
 
    MP4, MOV, TS, MKV or WebM, at most 1 GB each. H.264 and HEVC files stay as they are, also HDR ones from a phone. Convert only an AVI, another codec, or a file over 1 GB. Keep every frame and its time stamp:
    ffmpeg -i in.avi -map 0:v:0 -fps_mode passthrough -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart dvr.mp4
-   This leaves out the sound; it is not needed. Then count the frames that can be decoded in both files (ffprobe -count_frames) and compare the time of the first and the last one.
+   This leaves out the sound; it is not needed. Then count the frames that can be decoded in both files (ffprobe -count_frames) and compare the time of the first and the last one. Small gaps that the recorder made stay as they are; mention them in unsure.
+   Make sure that both show the same flight: the time between two passes you can see in both has to be the same.
 
-2. Get the program (Node 20 or later, one readable file, no dependencies):
+2. Get the program (Node 20 or later, one readable file, no dependencies). Read it first if you like: it talks only to this site, uploads cleaned copies of the two videos and your entry, and opens one link in the browser:
    curl -fsS -o send-flight.mjs ${site}/time-attack/send-flight.mjs
 
-3. Write flight.json:
+3. Write flight.json. All values here are examples, replace every one:
 {
   "course": "cube-0",
   "flown": "2026-12-31",
@@ -48,12 +49,12 @@ ${b.key ? "- The key at the end belongs to me. Use it only in the command below;
 }
    - course: one of
 ${b.courses.map((c) => `     ${c.id} (${c.name}), openings of a lap in order: ${c.order}`).join("\n")}
-   - flown: the date of the flight. claimed: the best three laps in a row, in seconds.
+   - flown: the date of the flight. claimed: the best three laps in a row, in seconds, from my log or counted in the DVR. Other people measure it from the DVR later.
      A lap runs from one pass through the first opening to the same pass a lap later.
    - computer, where the flight is computed: ${options("computer")}. You may add the model.
-   - sensors, what the drone flies by: ${options("sensors")}. You may add others.
+   - sensors, what the drone flies by: ${options("sensors")}. You may add others, or write your own where none fits, for example "Gyro in the flight controller".
    - knows, what it was given before the flight: ${options("knows")}. You may add others. "Nothing" stands alone.
-   - parts: what the drone is made of. These are examples, replace every one. ${PARTS.map((p) => `${p.key}: ${p.en.toLowerCase()}${p.unit ? ` (number, ${p.unit})` : ""}`).join("; ")}. Texts up to ${TEXT_MAX} characters. Look in notes, logs and the flight controller's settings, ask me for the rest in one message, and leave out what nobody knows. Say in unsure which values were not measured on this drone.
+   - parts: what the drone is made of. ${PARTS.map((p) => `${p.key}: ${p.en.toLowerCase()}${p.unit ? ` (number, ${p.unit})` : ""}`).join("; ")}. Texts up to ${TEXT_MAX} characters. Look in notes, logs and the flight controller's settings, ask me for the rest in one message, and leave out what nobody knows. Say in unsure which values were not measured on this drone.
    - builder: leave it out to use my Discord name. unsure (at most 1000 characters) and log are optional.
    - Paths are relative to flight.json. computer and sensors: at most 160 characters together, knows 200. Each of your own additions should be short, about 50 characters.
 
@@ -65,10 +66,10 @@ ${b.courses.map((c) => `     ${c.id} (${c.name}), openings of a lap in order: ${
   "details": { "Weight": "24 g with battery", "Control rate": "100 Hz", "Policy": "PPO, 3 layers" },
   "source": "where the numbers come from, for example: estimator log at 100 Hz"
 }
-   - All times are seconds in the DVR file, as a video player shows them. If the log has another clock, find the offset and say in source how you found it.
+   - All times are seconds in the DVR file, as a video player shows them. If the log has another clock, find the offset and say in source how you found it. The check in step 5 cannot see a wrong clock: look at the DVR pictures at the start of two laps, the camera has to be at the opening.
    - laps: every pass through the first opening that starts or ends a lap, so one more entry than there are laps. Take the moment the drone crosses the plane of the opening, from the same source as the path.
    - passes: every opening passed, in order. On the cube: S is the start side, N the back, W left, E right, T top, B bottom.
-   - path: [seconds, x, y, z] in metres, 20 to 100 points a second, at most 20000. x to the right, y away from the start side, z up. The origin is under the middle of the obstacle, at the height of its lowest pipe; legs do not count.
+   - path: [seconds, x, y, z] in metres, 20 to 100 points a second, at most 20000. x to the right, y away from the start side, z up. The origin is under the middle of the obstacle, at the height of the centre of its lowest pipe; legs and feet do not count, so the floor may be below 0. The whole flight may be in it, also takeoff and landing.
      ${site}/time-attack/courses/cube-0.json (or the other course's id) has the corners of every opening in this frame. Turn and move your own coordinates into it.
    - details: up to 20 short facts that other builders would like to know, names up to 40 characters, values up to 200. source: up to 300.
 
