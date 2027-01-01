@@ -36,6 +36,7 @@ const T = {
   lookingBetween: L("Looking for laps between the marks: {p}%", "印の間に別の周がないか調べています: {p}%"), noneBetween: L("No other lap found between the marks.", "印の間に、別の周は見つかりませんでした。"),
   between: L("Careful: between the marks the same view comes again. Probably two laps were taken for one, and the time is twice as long. Look at these places. If they are the same pass, mark them (M) too:", "注意: 印と印の間に、同じ見え方のコマがあります。2周を1周と数えていて、タイムが2倍になっている可能性があります。次の場所を見てください。同じ通過なら、そこにも印(M)を付けます。"),
   notSearched: L("The search for laps between the marks did not work. Please look yourself: does the same view come again between two marks?", "印の間の周を自動で調べられませんでした。印と印の間に、同じ見え方のコマがもう一度出てこないか、自分で見てください。"),
+  link: L("This is the same moment", "ここが同じ瞬間"), unlink: L("Take the link away", "リンクを外す"), linkHow: L("Find a moment that you can see in both, for example the first pass through S. Stop the drone's picture there, move the view from outside to the same moment, and press “This is the same moment”.", "両方で見分けられる瞬間を探します。たとえば、最初に S を通るところです。機体の映像をそこで止め、外の映像も同じ瞬間まで動かして、「ここが同じ瞬間」を押します。"), linked: L("Both move together now. If they are a little apart, correct it with the buttons here.", "これで、2本が一緒に動きます。少しずれていたら、下のボタンで直せます。"),
   checkedMarks: L("checked the marks", "印を確認"), markN: L("Mark {n}", "印 {n}"), loadingMarks: L("Loading the pictures…", "画像を読み込んでいます…"), sureCheck: L("If you go on, you see the marks of another. Then you can only check this flight, not measure it on your own. Go on?", "進むと、ほかの人が付けた印が見えます。このフライトは確認だけになり、自分で独立して測ることはできなくなります。進みますか。"),
   measureIt: L("Measure", "測る"), isMine: L("your own flight", "自分のフライト"), isDone: L("you have measured it", "測定済み"), noneOpen: L("No flight waits for a measurement right now.", "いま測定待ちのフライトはありません。"),
   no: NO, use: L("Use this time", "このタイムを使う"), pick: L("Please choose a reason.", "理由を選んでください。"),
@@ -99,7 +100,7 @@ const T = {
 
     <div class="w12 work" id="work" hidden>
       <Panel n={2} id="player" title={L("Video", "動画")} sub={L("ビデオ", "VIDEO")} flush>
-        <canvas id="view" width="16" height="9"></canvas>
+        <div id="stage2"><canvas id="view" width="16" height="9"></canvas><div id="slot"></div></div>
         <div class="ctl">
           <div class="bar"><input type="range" id="seek" min="0" max="0" value="0" step="1" aria-label={L("Position in the video", "動画の位置")} /><div id="ticks" aria-hidden="true"></div></div>
           <p class="now"><b class="num" id="sec">0.000</b><small>s</small><span id="frame"></span></p>
@@ -113,6 +114,11 @@ const T = {
             <button class="btn" id="movemark" hidden></button>
           </div>
           <div class="chips" role="group" aria-label={L("Speed", "速さ")}>{["0.1", "0.25", "0.5", "1"].map((s) => <button data-speed={s} aria-pressed={s === "0.5" ? "true" : "false"}>{s}×</button>)}</div>
+          <p><button class="btn" type="button" id="pairup" aria-pressed="false" hidden>{L("Both videos side by side", "2本の動画を並べる")}</button></p>
+          <div id="pairbar" hidden>
+            <p id="linksay" role="status"></p>
+            <div class="keys"><b>{L("View from outside", "外から撮った映像")} <span id="outsec"></span></b>{([[-1, "−1 s"], [-0.1, "−0.1 s"], [-1 / 60, "−1/60 s"], [1 / 60, "+1/60 s"], [0.1, "+0.1 s"], [1, "+1 s"]] as [number, string][]).map(([d, t]) => <button class="btn" type="button" data-out={d} aria-label={`${L("Move the view from outside", "外の映像を動かす")} ${t}`}>{t}</button>)}<button class="btn yellow" type="button" id="link" aria-pressed="false"></button></div>
+          </div>
           <p class="note">{L("Keys: ← → or , . one frame, Shift + ← → ten frames, Space play, M mark. Scroll on the video to move through it. Marking does not stop the video.", "キー: ← → または , . で1コマ、Shift + ← → で10コマ、スペースで再生、M で印。動画の上でスクロールしても動かせます。印を付けても、再生は止まりません。")}</p>
           <p class="note" id="gaps"></p>
           <div id="gates" hidden data-orders={JSON.stringify(Object.fromEntries(courses.map((c) => [c.id, letters(c)])))}>
@@ -205,6 +211,7 @@ const T = {
   #todolist :global(li) { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: center; justify-content: space-between; padding: 0.6rem 0; border-top: 1px solid var(--grey); } #todolist :global(.btn) { --py: 0.5rem; --px: 0.8rem; }
   .cmd { overflow-x: auto; background: var(--line); padding: 0.7rem 0.9rem; font: 400 0.875rem/1.5 var(--mono); white-space: nowrap; user-select: all; }
   .work:not([hidden]) { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gap); align-items: start; scroll-margin-top: 1rem; }
+  :global(.sidebyside) #work:not([hidden]) { grid-template-columns: minmax(0, 1fr); } :global(.sidebyside) #stage2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--ink); align-items: center; } #slot:empty { display: none; } #slot :global(#outvideo) { max-height: 56vh; } #pairbar { display: grid; gap: 0.6rem; } #pairbar[hidden], #pairup[hidden] { display: none; } #pairbar .keys { align-items: center; } #pairbar .keys b { margin-right: 0.4rem; } #outsec { font: 400 0.875rem/1 var(--mono); } #pairup[aria-pressed="true"] { background: var(--lime); }
   #view { display: block; width: 100%; max-height: 56vh; object-fit: contain; background: var(--ink); }
   #outvideo { display: block; width: 100%; max-height: 56vh; background: var(--ink); } #outvideo[hidden] { display: none; } #side .pad { margin: 0; }
   .ctl { padding: 0.9rem 1.1rem 0; display: grid; gap: 0.8rem; }
@@ -245,6 +252,7 @@ const T = {
   #sendform label + p { margin-top: 1.1rem; }
   .btn:disabled { opacity: 0.5; cursor: default; } #sendsay { font-weight: 700; }
   .or { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; } .or select { min-height: 2.9rem; max-width: 100%; font: 400 1rem/1.4 var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--ink); border-radius: 0; padding: 0.4rem 0.6rem; }
+  @media (max-width: 40rem) { :global(.sidebyside) #stage2 { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 72rem) { .work:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
 </style>
 

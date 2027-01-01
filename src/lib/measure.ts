@@ -1,6 +1,7 @@
 // The lap timer page. mediabunny reads the file in the browser: the time stamp of every frame, and the picture of exactly that frame.
 import { ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink, Input, type Source } from "mediabunny";
 import { SIZE, SMALL, look, moving, passes } from "./autolap";
+import { pair } from "./pair";
 import { remote } from "./remote";
 import { allowing } from "./allow";
 import { checkLaps, lapStarts, nextOpening, type Pass } from "./gates";
@@ -63,7 +64,7 @@ export function start(root: HTMLElement) {
   function paint(i: number) {
     const b = cache.get(i); if (!b) return false;
     if (view.width !== b.width || view.height !== b.height) { view.width = b.width; view.height = b.height; }
-    ctx.drawImage(b, 0, 0); shown = i; label(); return true;
+    ctx.drawImage(b, 0, 0); shown = i; label(); both.show(times[i]); return true;
   }
   function label() {
     $("sec").textContent = s3(times[shown] - times[0]); $("frame").textContent = `${T.frame} ${shown + 1} / ${times.length}`;
@@ -96,13 +97,14 @@ export function start(root: HTMLElement) {
   const go = (i: number) => { if (!times.length) return; at = Math.max(0, Math.min(times.length - 1, i)); seek.value = String(at); show(); };
   const say = (t: string) => { $("say").textContent = t; };
 
-  function stop() { const was = playing; playing = 0; $("play").textContent = T.play; if (was && shown >= 0 && times.length) label(); }
+  const both = pair(root, T, () => (shown >= 0 && times.length ? times[shown] : null), () => stop());
+  function stop() { const was = playing; playing = 0; $("play").textContent = T.play; if (was && shown >= 0 && times.length) { label(); both.stop(times[shown]); } }
   async function play() {
     if (!sink) return;
     if (playing) { stop(); return go(shown); }
     if (at >= times.length - 1) at = 0;
     const run = (playing = Date.now() + Math.random()), id = opened, from = at; $("play").textContent = T.pause;
-    let t0 = 0, last = from;
+    let t0 = 0, last = from; both.play(times[from], speed);
     try {
       for await (const w of sink.canvases(times[from])) {
         t0 ||= performance.now();
@@ -263,12 +265,12 @@ export function start(root: HTMLElement) {
   /** The view from outside and the course, for a flight that somebody sent. */
   const out = $<HTMLVideoElement>("outvideo");
   function beside(course?: string, src?: string) {
-    $("outside").hidden = $("side").hidden = !src; out.hidden = false; $("outno").hidden = true;
+    $("outside").hidden = $("side").hidden = !src; out.hidden = false; $("outno").hidden = true; both.reset(!!src);
     order = (course && JSON.parse($("gates").dataset.orders!)[course]) || []; $("gates").hidden = !order.length; for (const b of openers) b.hidden = !order.includes(b.dataset.open!);
     for (const d of $("side").querySelectorAll<HTMLElement>("[data-course]")) d.hidden = d.dataset.course !== course;
     if (src) { $<HTMLAnchorElement>("outget").href = src; out.src = src; } else if (out.hasAttribute("src")) { out.removeAttribute("src"); out.load(); }
   }
-  out.onerror = () => { if (out.hasAttribute("src")) { out.hidden = true; $("outno").hidden = false; } };
+  out.onerror = () => { if (out.hasAttribute("src")) { both.reset(false); out.hidden = true; $("outno").hidden = false; } };
   const openFile = (f: File) => { sent.close(); beside(); return open(f.name, () => new BlobSource(f)); };
   /** A flight that somebody sent, from the link in its Discord post. Only members of the server may see it. */
   async function openEntry(id: string) {

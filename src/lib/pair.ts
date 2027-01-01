@@ -1,0 +1,26 @@
+// The view from outside beside the drone's own picture, and both moving together from a moment that a person has set in both.
+export interface Pair { /** The DVR shows this moment (its own seconds). */ show(t: number): void; play(t: number, speed: number): void; stop(t: number): void; /** Another flight: side by side and the link are gone. */ reset(on: boolean): void }
+/** `now`: the time of the DVR frame on screen. `pause`: stops the DVR. */
+export function pair(root: HTMLElement, T: Record<string, string>, now: () => number | null, pause: () => void): Pair {
+  const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E, out = $<HTMLVideoElement>("outvideo"), home = out.parentElement!, before = out.nextSibling;
+  let side = false, off: number | null = null, want: number | null = null, running = false;
+  const clamp = (t: number) => Math.max(0, Math.min(t, (out.duration || Infinity) - 0.001));
+  /** One seek after the other: a large video cannot follow every frame, but it always ends at the last one asked for. */
+  const seek = (t: number) => { want = clamp(t); if (!out.seeking && out.readyState) { const w = want; want = null; if (Math.abs(out.currentTime - w) > 1e-4) out.currentTime = w; } };
+  out.addEventListener("seeked", () => { if (want !== null) seek(want); });
+  const draw = () => {
+    root.classList.toggle("sidebyside", side); $("pairbar").hidden = !side; $("pairup").setAttribute("aria-pressed", String(side)); out.controls = !side; if (side) $("slot").append(out); else home.insertBefore(out, before);
+    $("link").setAttribute("aria-pressed", String(off !== null)); $("link").textContent = off === null ? T.link : T.unlink; $("linksay").textContent = off === null ? T.linkHow : T.linked; $("outsec").textContent = `${(out.currentTime || 0).toFixed(2)} s`;
+  };
+  out.addEventListener("timeupdate", () => { $("outsec").textContent = `${out.currentTime.toFixed(2)} s`; });
+  $("pairup").onclick = () => { side = !side; out.pause(); if (!side) off = null; draw(); };
+  $("link").onclick = () => { const t = now(); pause(); out.pause(); off = off === null && t !== null ? out.currentTime - t : null; draw(); };
+  // Before the link these move the outside video to the same moment; afterwards they correct the link.
+  for (const b of root.querySelectorAll<HTMLButtonElement>("[data-out]")) b.onclick = () => { pause(); out.pause(); const d = +b.dataset.out!; if (off !== null) off += d; seek((want ?? out.currentTime) + d); };
+  return {
+    show(t) { if (off !== null && !running) seek(t + off); },
+    play(t, speed) { if (off === null) return; running = true; out.currentTime = clamp(t + off); out.playbackRate = Math.max(0.0625, speed); out.play().catch(() => { running = false; }); },
+    stop(t) { if (!running) return; running = false; out.pause(); if (off !== null) seek(t + off); },
+    reset(on) { side = false; off = want = null; running = false; draw(); $("pairup").hidden = !on; },
+  };
+}
