@@ -26,7 +26,7 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
   }
   function draw() {
     // "cannot" holds only our own sentences, one of them with a link.
-    const f = e; $("review").hidden = !f; if (!f) { $("whynot").hidden = true; return; }
+    const f = e; $("review").hidden = !f; if (!f) { $("whynot").hidden = $("aijump").hidden = true; return; }
     $("state").textContent = (T.states[f.status] ?? f.status).replace("{n}", String(f.rows.length)).replace("{of}", String(f.need)).replace("{t}", f.times["3"] ? s3(f.times["3"]) : "").replace("{why}", why(f.reason));
     $("people").replaceChildren(...f.rows.map((r) => {
       const li = document.createElement("li"), b = document.createElement("b"); b.textContent = r.name; li.append(b); if (r.by_ai) li.append(` (${T.withAi}${r.ai ? `: ${r.ai}` : ""})`);
@@ -35,7 +35,7 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
       for (const [t, v] of [[T.how, r.method], [T.notes, r.notes]]) if (v) { const s = document.createElement("small"); s.textContent = `${t}: ${v}`; li.append(s); }
       return li;
     }));
-    $("sendform").hidden = $("aibox").hidden = !f.may;
+    $("sendform").hidden = $("aibox").hidden = $("aijump").hidden = !f.may;
     $("whynot").innerHTML = $("cannot").innerHTML = f.may || !["waiting", "measuring"].includes(f.status) ? "" : f.mine ? T.own : f.measured ? T.already : T.role;
     $("whynot").hidden = !$("whynot").textContent;
     $("takeoff").hidden = !f.owner || ["rejected", "withdrawn"].includes(f.status);

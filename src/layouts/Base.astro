@@ -49,7 +49,7 @@ const real = page !== "/404/", attack = page.startsWith("/time-attack/");
       </nav>
       {attack && <a class="chip lime beta" href={path(lang, "/time-attack/#beta")}>Beta</a>}
       <p class="langs" role="group" aria-label={L("Language", "言語")}>
-        {(["en", "ja"] as Lang[]).map((l) => <a href={path(l, real ? page : "/")} lang={l} hreflang={l} aria-current={l === lang ? "true" : undefined}>{l === "en" ? "EN" : "日本語"}</a>)}
+        {(["en", "ja"] as Lang[]).map((l) => <a href={path(l, real ? page : "/")} lang={l} hreflang={l} data-lang aria-current={l === lang ? "true" : undefined}>{l === "en" ? "EN" : "日本語"}</a>)}
       </p>
       <div class="mark" aria-hidden="true"></div>
     </header>
@@ -61,5 +61,9 @@ const real = page !== "/404/", attack = page.startsWith("/time-attack/");
       <p>{L("tAInyPilot is Saqoosha's personal project, and the name of the AI system in it that flies the drone. There is nothing to buy.", "tAInyPilot は Saqoosha の個人プロジェクトで、ドローンを操縦する AI システムの名前でもあります。売り物はありません。")}</p>
       <p>{L("It is about racing and learning. No part of it is for weapons, military work or following people.", "レースと学びのためのプロジェクトです。武器や軍事、人の追跡には使いません。")}</p>
     </footer>
-  </body>
+    <script>
+    // At the click, not before: pages change their address while they are open.
+    for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-lang]")) a.addEventListener("click", () => { const u = new URL(a.href); u.search = location.search; u.hash = location.hash; a.href = u.href; });
+  </script>
+</body>
 </html>

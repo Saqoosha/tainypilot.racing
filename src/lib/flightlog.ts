@@ -7,8 +7,8 @@ export async function showLog(root: HTMLElement, course: string, log: Log | null
   const T = JSON.parse(root.dataset.t!), q = <E extends HTMLElement>(s: string) => root.querySelector<E>(s)!, box = root.closest<HTMLElement>(".panel") ?? root;
   box.hidden = !log; if (!log) return;
   const cell = (tag: string, text: string) => { const e = document.createElement(tag); e.textContent = text; return e; };
-  const laps = log.laps ?? [], len = laps.slice(1).map((t, i) => t - laps[i]), fast = Math.min(...len);
-  q(".laps").replaceChildren(...len.map((t, i) => { const li = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.className = t === fast ? "best" : ""; b.append(cell("span", T.lap.replace("{n}", String(i + 1))), cell("b", t.toFixed(3) + " s")); b.onclick = () => { video.currentTime = laps[i]; }; li.append(b); return li; }));
+  const laps = log.laps ?? [], len = laps.slice(1).map((t, i) => t - laps[i]);
+  q(".laps").replaceChildren(...len.map((t, i) => { const li = document.createElement("li"), b = document.createElement("button"); b.type = "button"; b.append(cell("span", T.lap.replace("{n}", String(i + 1))), cell("b", t.toFixed(3) + " s")); b.onclick = () => { video.currentTime = laps[i]; }; li.append(b); return li; }));
   q(".laphead").hidden = !len.length;
   q(".details").replaceChildren(...[...Object.entries(log.details ?? {}), ...(log.source ? [[T.source, log.source]] : [])].map(([k, v]) => { const d = document.createElement("div"); d.append(cell("dt", k), cell("dd", v)); return d; }));
 

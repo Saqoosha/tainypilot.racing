@@ -18,6 +18,7 @@ const what = course ? L(`${course.name} in 3D. Openings in flying order: ${row.j
     {course && (
       <ol class="route" aria-label={L("Flying order", "通過の順番")}>
         {course.order.map((s, i) => <li class={set.openings.find((o) => o.id === s.opening)!.color} data-i={i} data-o={s.opening}>{s.opening}</li>)}
+        <li class:list={["end", set.openings.find((o) => o.id === row[0])!.color]} data-i="0" data-o={row[0]} title={L("The lap ends here", "ここでラップが終わります")}>{row[0]}</li>
       </ol>
     )}
     <p class="keys" hidden>

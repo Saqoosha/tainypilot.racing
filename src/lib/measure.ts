@@ -3,6 +3,7 @@ import { ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink, Input, type Sou
 import { SIZE, SMALL, look, moving, passes } from "./autolap";
 import { remote } from "./remote";
 import { allowing } from "./allow";
+import { checkLaps, lapStarts, nextOpening, type Pass } from "./gates";
 import { bestRow, lapsOf, spacing, type Mark } from "./laps";
 import { review } from "./review";
 
@@ -18,6 +19,37 @@ export function start(root: HTMLElement) {
   let small: (() => Promise<Float32Array | null>) | undefined, looks: Float32Array | null = null, maybe: number[] = [], searching = false;
   const cache = new Map<number, ImageBitmap>(), sent = review(T, () => ({ marks, step }));
   const s3 = (t: number) => t.toFixed(3);
+  /** Marks at the openings, for a flight whose course is known. Only to look at. */
+  let opens: (Pass & { i: number })[] = [], order: string[] = []; const openers = [...$("gates").querySelectorAll<HTMLButtonElement>("[data-open]")];
+  function openAt(o: string) {
+    if (!order.includes(o) || shown < 0 || !times.length) return;
+    if (shown !== at) return; // still decoding. While it plays both are the same
+    const old = opens.find((p) => p.i === shown && p.o === o); opens = old ? opens.filter((p) => p !== old) : [...opens, { o, t: times[shown], i: shown }].sort((a, b) => a.i - b.i); gates(); label();
+  }
+  function gates() {
+    const chip = (p: Pass & { i: number }, bad: boolean) => { const b = document.createElement("button"); b.type = "button"; b.textContent = p.o; b.className = bad ? "bad" : ""; b.setAttribute("aria-label", T.at.replace("{o}", p.o).replace("{s}", s3(p.t - times[0]))); b.onclick = () => { stop(); go(p.i); }; return b; };
+    const row = (name: string, kids: (Node | string)[], text = "", cls = "") => { const li = document.createElement("li"), b = document.createElement("b"), s = document.createElement("span"); b.textContent = name; s.textContent = text; s.className = cls; li.append(b, ...kids, ...(text ? [s] : [])); return li; };
+    const laps = checkLaps(opens, marks.map((m) => m.t), order), inside = new Set(laps.flatMap((l) => l.passes)), rest = opens.filter((p) => !inside.has(p));
+    $("makelaps").hidden = lapStarts(opens, order).length < 2 || !unmarked().length; if (!opens.length) $("gatesay").textContent = "";
+    $("gatelaps").replaceChildren(...(opens.length ? [
+      ...laps.map((l, k) => row(`${T.lap} ${k + 1}`, l.passes.map((p, i) => chip(p, i === l.wrong)), l.empty ? T.none : l.wrong === null ? T.good : l.want ? T.wrong.replace("{want}", l.want).replace("{n}", String(l.wrong + 1)) : T.more.replace("{n}", String(l.wrong)), l.empty || l.wrong !== null ? "" : "ok")),
+      ...(rest.length ? [row(laps.length ? "…" : "", rest.map((p) => chip(p, false)))] : []),
+    ] : []));
+  }
+  openers.forEach((b) => (b.onclick = () => openAt(b.dataset.open!)));
+  /** The opening that the flying order has next, seen from the frame on screen. */
+  const coming = () => nextOpening(opens.filter((p) => p.i < shown), order);
+  const pass = () => { if (order.length && !opens.some((p) => p.i === shown)) openAt(coming()); };
+  $("passed").onclick = pass;
+  /** Lap starts that have no lap mark near them yet. */
+  const unmarked = () => lapStarts(opens, order).filter((p) => marks.every((m) => Math.abs(m.t - p.t) > 0.3));
+  $("makelaps").onclick = async () => {
+    const id = opened, p = unmarked(); let n = 0; if (!sink || !p.length) return; stop();
+    try { for await (const w of sink.canvasesAtTimestamps(p.map((x) => x.t))) { if (id !== opened) return; const i = p[n++].i; if (w && !marks.some((m) => m.i === i)) add(i, w.canvas); } list(); $("gatesay").textContent = T.lapsMade; } catch (e) { if (id === opened) { console.error(e); say(T.broken); } }
+  };
+  /** The lap mark beside the frame on screen, to put it right after marking while the video plays. */
+  const beside1 = () => { const k = marks.reduce((b, m, i) => (b < 0 || Math.abs(m.t - times[shown]) < Math.abs(marks[b].t - times[shown]) ? i : b), -1); return k >= 0 && marks[k].i !== shown && Math.abs(marks[k].t - times[shown]) < 0.5 ? k : -1; };
+  $("movemark").onclick = () => { const k = beside1(); if (k < 0 || shown !== at) return; stop(); const old = marks[k]; marks.splice(k, 1); const m = add(shown, view); m.counts = old.counts; if (ref === old) ref = m; list(); label(); };
 
   const clear = () => { for (const b of cache.values()) b.close(); cache.clear(); };
   /** Index of the frame that is on screen at time t. */
@@ -37,6 +69,9 @@ export function start(root: HTMLElement) {
     $("sec").textContent = s3(times[shown] - times[0]); $("frame").textContent = `${T.frame} ${shown + 1} / ${times.length}`;
     if (document.activeElement !== seek || playing) seek.value = String(at);
     [...$("marks").children].forEach((li, k) => li.classList.toggle("now", marks[k]?.i === shown));
+    if (order.length) $("passed").textContent = `${T.passed.replace("{o}", coming())} (G)`;
+    const near = beside1(); $("movemark").hidden = near < 0 || !!playing; if (near >= 0) $("movemark").textContent = T.moveIt.replace("{n}", String(near + 1));
+    for (const b of openers) b.setAttribute("aria-pressed", String(opens.some((p) => p.i === shown && p.o === b.dataset.open)));
   }
   /** Shows frame `at`. While it decodes, `at` may move on; the loop then goes to the newest one. */
   async function show() {
@@ -61,7 +96,7 @@ export function start(root: HTMLElement) {
   const go = (i: number) => { if (!times.length) return; at = Math.max(0, Math.min(times.length - 1, i)); seek.value = String(at); show(); };
   const say = (t: string) => { $("say").textContent = t; };
 
-  function stop() { playing = 0; $("play").textContent = T.play; }
+  function stop() { const was = playing; playing = 0; $("play").textContent = T.play; if (was && shown >= 0 && times.length) label(); }
   async function play() {
     if (!sink) return;
     if (playing) { stop(); return go(shown); }
@@ -86,7 +121,6 @@ export function start(root: HTMLElement) {
 
   function mark() {
     if (shown < 0 || !times.length) return;
-    if (playing) { stop(); at = shown; }
     if (shown !== at || marks.some((m) => m.i === shown)) return;
     add(shown, view); list();
   }
@@ -117,7 +151,7 @@ export function start(root: HTMLElement) {
     $("refname").textContent = T.compare.replace("{n}", String(ref.i + 1));
   }
   function list() {
-    compare(); $("autobox").hidden = !marks.length;
+    compare(); gates(); $("autobox").hidden = !marks.length;
     // A place to look at is done with once there is a mark near it.
     maybe = maybe.filter((i) => marks.every((m) => Math.abs(m.t - times[i]) > 0.25)); $("maybebox").hidden = !maybe.length;
     $("maybe").replaceChildren(...maybe.map((i) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = `${s3(times[i] - times[0])} s`; b.onclick = () => { stop(); go(i); }; return b; }));
@@ -134,7 +168,8 @@ export function start(root: HTMLElement) {
       q.className = "note"; q.textContent = `${s3(m.t - times[0])} s, ${T.frame} ${m.i + 1}${m.found ? `, ${T.byProgram}` : ""}`;
       box.append(p, q);
       if (k) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = m.counts; c.onchange = () => { m.counts = c.checked; list(); }; l.append(c, T.counts); box.append(l); }
-      del.className = "del"; del.textContent = T.remove; del.onclick = () => { marks = marks.filter((x) => x !== m); list(); }; box.append(del);
+      del.className = "del"; del.textContent = T.remove; del.onclick = () => { marks = marks.filter((x) => x !== m); list(); };
+      const there = document.createElement("button"); there.className = "del"; there.textContent = T.goThere; there.onclick = () => { stop(); go(m.i); }; box.append(there, del);
       li.append(shot, box); li.classList.toggle("now", m.i === shown); return li;
     }));
     $("ticks").replaceChildren(...marks.map((m) => { const i = document.createElement("i"); i.style.left = `${(100 * m.i) / Math.max(1, times.length - 1)}%`; return i; }));
@@ -148,7 +183,7 @@ export function start(root: HTMLElement) {
   }
 
   async function open(title: string, source: () => Source) {
-    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; ref = undefined; small = undefined; looks = null; maybe = []; searching = false; auto(""); at = 0; shown = -1; name = title;
+    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; ref = undefined; small = undefined; looks = null; maybe = []; searching = false; auto(""); at = 0; shown = -1; name = title;
     $("work").hidden = true; $("convert").hidden = true; say(T.reading);
     const fail = (t: string, convert = true) => { if (id === opened) { say(t); $("convert").hidden = !convert; } };
     try {
@@ -192,6 +227,7 @@ export function start(root: HTMLElement) {
   const out = $<HTMLVideoElement>("outvideo");
   function beside(course?: string, src?: string) {
     $("outside").hidden = $("side").hidden = !src; out.hidden = false; $("outno").hidden = true;
+    order = (course && JSON.parse($("gates").dataset.orders!)[course]) || []; $("gates").hidden = !order.length; for (const b of openers) b.hidden = !order.includes(b.dataset.open!);
     for (const d of $("side").querySelectorAll<HTMLElement>("[data-course]")) d.hidden = d.dataset.course !== course;
     if (src) { $<HTMLAnchorElement>("outget").href = src; out.src = src; } else if (out.hasAttribute("src")) { out.removeAttribute("src"); out.load(); }
   }
@@ -214,10 +250,31 @@ export function start(root: HTMLElement) {
     if (error) { $("login").hidden = false; say(error === "member" ? T.member : T.noLogin); } else openEntry(entry).catch((e) => { console.error(e); say(T.broken); });
   }
 
+  /** Without a flight in the address: those that wait, to open from here. */
+  async function todo() {
+    $("todo").hidden = false; const r = await fetch("/api/open");
+    if (r.status === 401) { $<HTMLAnchorElement>("login").href = `/api/login?next=${encodeURIComponent(u.pathname)}`; $("login").hidden = false; return; }
+    if (!r.ok) { $("todo").hidden = true; return; }
+    const { flights } = (await r.json()) as { flights: { id: string; course: string; builder: string; flown: string; mine: boolean; measured: boolean }[] };
+    $("todosay").textContent = flights.length ? "" : T.noneOpen;
+    $("todolist").replaceChildren(...flights.map((f) => {
+      const li = document.createElement("li"), s = document.createElement("span"), b = document.createElement("b"); b.textContent = f.course; s.append(b, ` ${f.builder}, ${f.flown}`); li.append(s);
+      if (f.mine || f.measured) li.append(f.mine ? T.isMine : T.isDone); else { const a = document.createElement("a"); a.className = "btn yellow"; a.href = `${u.pathname}?entry=${f.id}`; a.textContent = T.measureIt; li.append(a); }
+      return li;
+    }));
+  }
+  if (!entry) { if (error) say(error === "member" ? T.member : T.noLogin); todo().catch((e) => { console.error(e); $("todo").hidden = true; }); }
+
   file.onchange = () => { const f = file.files?.[0]; if (f) openFile(f); file.value = ""; file.blur(); };
   root.ondragover = (e) => { e.preventDefault(); root.classList.add("drop"); };
   root.ondragleave = (e) => { if (!root.contains(e.relatedTarget as Node)) root.classList.remove("drop"); };
   root.ondrop = (e) => { e.preventDefault(); root.classList.remove("drop"); const f = e.dataTransfer?.files[0]; if (f) openFile(f); };
+  // Scrolling on the picture moves through the video, ten pixels a frame. Beside it the page scrolls as usual.
+  let rolled = 0;
+  view.addEventListener("wheel", (e) => {
+    if (!times.length || e.ctrlKey || e.metaKey) return; e.preventDefault(); stop();
+    rolled += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1); const n = Math.trunc(rolled / 10); rolled -= n * 10; if (n) go(at + n);
+  }, { passive: false });
   seek.oninput = () => { stop(); go(+seek.value); };
   root.querySelectorAll<HTMLButtonElement>("[data-step]").forEach((b) => (b.onclick = () => { stop(); go(at + +b.dataset.step!); }));
   root.querySelectorAll<HTMLButtonElement>("[data-speed]").forEach((b) => (b.onclick = () => {
@@ -227,11 +284,13 @@ export function start(root: HTMLElement) {
   $("play").onclick = play; $("mark").onclick = mark; $("auto").onclick = search; $("copy").onclick = copy;
   addEventListener("keydown", (e) => {
     if (!sink || e.metaKey || e.ctrlKey || e.altKey) return;
-    // The other video and the figure have arrows and space of their own; M always marks.
-    const on = e.target as HTMLElement; if (on.closest("select") || (on.closest("#side") && e.key.toLowerCase() !== "m")) return;
-    const arrow = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+    // The other video and the figure have arrows and space of their own; letters always mark.
+    const on = e.target as HTMLElement; if (on.closest("select") || (on.closest("#side") && (e.key === " " || e.key.length > 1))) return;
+    const arrow = e.key === "ArrowLeft" || e.key === "," ? -1 : e.key === "ArrowRight" || e.key === "." ? 1 : 0;
     if (arrow) { e.preventDefault(); stop(); go(at + arrow * (e.shiftKey ? 10 : 1)); }
     else if (e.key === " " && !on.closest("button, a, label, input[type=checkbox]")) { e.preventDefault(); play(); }
     else if (e.key.toLowerCase() === "m" && !e.repeat) mark();
+    else if (e.key.toLowerCase() === "g" && !e.repeat) pass();
+    else if (e.key.length === 1 && !e.repeat) openAt(e.key.toUpperCase());
   });
 }

@@ -179,7 +179,8 @@ h3 + .checks { margin-top: 0.6rem; }
 .withsteps .side, #size .side { padding-top: 1.1rem; }
 .side > * + * { margin-top: 1rem; }
 .route { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.route li { width: 2.4rem; height: 2.4rem; align-content: center; text-align: center; font: 900 1.25rem/1 var(--body); border: 2px solid var(--ink); cursor: pointer; }
+.route li { position: relative; width: 2.4rem; height: 2.4rem; align-content: center; text-align: center; font: 900 1.25rem/1 var(--body); border: 2px solid var(--ink); cursor: pointer; }
+.route .end { margin-left: 0.9rem; } .route .end::before { content: ""; position: absolute; right: calc(100% + 0.3rem); top: 50%; width: 0.6rem; border-top: 2px solid var(--ink); }
 .route .now { background: var(--ink); color: var(--card); }
 .keys { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .keys .btn { font-size: 0.75rem; --py: 0.7rem; --px: 0.8rem; }

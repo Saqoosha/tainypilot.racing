@@ -83,10 +83,11 @@ export async function api(request: Request, env: Env): Promise<Response> {
     const me = await hmacOpen<Session>(env.SESSION_SECRET, "session", readCookie(request, "session"));
     if (at[0] === "me" && method === "GET") return json({ user: me && { id: me.id, name: me.name, avatar: me.avatar } });
     if (at[0] === "key" && at.length === 1 && method === "POST" && me) return await newKey(env, me);
-    if (!["entries", "key", "device"].includes(at[0])) throw new Stop(404, "not-found");
+    if (!["entries", "key", "device", "open"].includes(at[0])) throw new Stop(404, "not-found");
     if (!me) throw new Stop(401, "login");
     await database(env);
     if (at[0] === "device" && at.length === 2 && method === "POST") return await allow(request, env, me, at[1]);
+    if (at[0] === "open" && at.length === 1 && method === "GET") return await toMeasure(env, me);
     if (at[0] !== "entries") throw new Stop(404, "not-found");
     if (at.length === 1 && method === "POST") return await create(request, env, me);
     if (at.length === 1 && method === "GET") return await mine(env, me);
@@ -479,6 +480,11 @@ async function decide(request: Request, env: Env, me: Session, e: Entry) {
 async function mine(env: Env, me: Session) {
   const r = await env.DB.prepare("SELECT id, course_name, claimed, flown, status, thread_id, final, reason FROM entries WHERE user_id = ? AND status NOT IN ('draft', 'withdrawn') ORDER BY created DESC LIMIT 50").bind(me.id).all<Entry>();
   return json({ entries: r.results.map((e) => ({ id: e.id, course: e.course_name, claimed: e.claimed, flown: e.flown, status: e.status, time: timesOf(e)["3"] ?? null, reason: e.reason, posted: !!e.thread_id, thread: e.thread_id && `https://discord.com/channels/${env.DISCORD_GUILD_ID}/${e.thread_id}` })) });
+}
+/** Every flight that still needs a measurement, for the list in the lap timer. Oldest first. */
+async function toMeasure(env: Env, me: Session) {
+  const r = await env.DB.prepare(`SELECT id, course_name, builder, flown, user_id, EXISTS (SELECT 1 FROM measurements m WHERE m.entry = entries.id AND m.user_id = ?) AS measured FROM entries WHERE status IN ${SQL_OPEN} ORDER BY created LIMIT 100`).bind(me.id).all<Entry & { measured: number }>();
+  return json({ flights: r.results.map((e) => ({ id: e.id, course: e.course_name, builder: e.builder, flown: e.flown, mine: e.user_id === me.id, measured: !!e.measured })) });
 }
 /** For the people who measure. The claimed time is left out on purpose: nobody should aim at it. */
 async function one(env: Env, me: Session, e: Entry) {
