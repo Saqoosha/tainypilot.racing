@@ -1,12 +1,12 @@
 // The instructions that somebody pastes to their AI agent. They must be enough alone: the agent sees nothing else.
 import { PARTS, TEXT_MAX } from "./drone";
 import { PICKS } from "./setup";
-export interface Brief { page: string; key: string; days: number; language: string; courses: { id: string; name: string; order: string }[] }
+export interface Brief { page: string; /** For a machine without a person. Without it the program asks for a click. */ key?: { key: string; days: number }; language: string; courses: { id: string; name: string; order: string }[] }
 export function instructions(b: Brief) {
   const site = new URL(b.page).origin, options = (k: keyof typeof PICKS) => PICKS[k].map(([en]) => `"${en}"`).join(", ");
   return `# Task: prepare my flight for the tAInyPilot time attack
 
-The time attack is a public board for small drones that are flown by an AI their owner built: the fastest three laps in a row, without a human pilot. (tAInyPilot is the organiser's own AI system. Every entrant brings their own.) Prepare one entry from the files on this computer, upload it for review and give me the link. I look at everything there and send it myself. You cannot send or publish it, and this key cannot either.
+The time attack is a public board for small drones that are flown by an AI their owner built: the fastest three laps in a row, without a human pilot. (tAInyPilot is the organiser's own AI system. Every entrant brings their own.) Prepare one entry from the files on this computer, upload it for review and give me the link. I look at everything there and send it myself. You cannot send or publish it${b.key ? ", and the key below cannot either" : ""}.
 
 Talk to me in ${b.language}. Write the entry in English.
 
@@ -15,7 +15,7 @@ Talk to me in ${b.language}. Write the entry in English.
 - Real flights only, no simulator.
 - Do not cut a video or change its speed. The laps are measured frame by frame.
 - Do not change or delete my files. Work in a new folder.
-- The key at the end belongs to me. Use it only in the command below; do not write it to a file or show it elsewhere.
+${b.key ? "- The key at the end belongs to me. Use it only in the command below; do not write it to a file or show it elsewhere." : "- No password and no key is needed, so do not ask me for one. I allow the upload myself, with a click on a page."}
 
 ## Steps
 
@@ -77,11 +77,12 @@ ${b.courses.map((c) => `     ${c.id} (${c.name}), openings of a lap in order: ${
    It tests whether the path really goes through the openings in order. Mostly a CHECK line means wrong axes, a wrong origin or a wrong clock: find the cause. Do not bend the numbers until it is quiet. If you cannot find it, leave the path out and tell me.
 
 6. Upload it for review:
-   node send-flight.mjs flight.json --page ${b.page} --key ${b.key}
-   The recording place and the camera model are removed from the upload; my files stay as they are.
+   node send-flight.mjs flight.json --page ${b.page}${b.key ? ` --key ${b.key.key}` : ""}
+${b.key ? "" : `   It prints a link and opens it in my browser. Show me the link and the code it prints right away: I log in there and press "Allow". The program waits up to 15 minutes for that and then uploads by itself. If you only see the output of a command when it ends, run it in the background and read its output.
+`}   The recording place and the camera model are removed from the upload; my files stay as they are.
 
 7. Give me the link it prints. Tell me in a few lines what you filled in, where each fact came from and what I should check closely.
 
-The key works for ${b.days} days. More about the site, its courses and rankings as data: ${site}/llms.txt
+${b.key ? `The key works for ${b.key.days} days. ` : ""}More about the site, its courses and rankings as data: ${site}/llms.txt
 `;
 }

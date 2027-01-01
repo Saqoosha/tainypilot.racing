@@ -2,6 +2,8 @@
 // The lap timer: opens a video file in the browser, steps through its frames and works out the laps. Nothing is uploaded.
 import Base from "../layouts/Base.astro";
 import Panel from "../components/Panel.astro";
+import Figure from "../components/Figure.astro";
+import { courses } from "../lib/courses";
 import { LINKS, path, pick, type Lang } from "../i18n/lang";
 interface Props { lang: Lang }
 const { lang } = Astro.props, L = pick(lang);
@@ -12,7 +14,7 @@ const how: [string, string, string][] = [
 ];
 const NO = {
   gate: L("an opening was missed", "通過が抜けている"), cut: L("the recording is cut or not at real speed", "編集されているか、等速ではない"),
-  pilot: L("a person flew the drone", "人が操縦している"), unclear: L("the passes cannot be seen well enough", "通過がよく見えない"),
+  pilot: L("a person flew the drone", "人が操縦している"), size: L("the course has the wrong size", "コースの大きさがルールと違う"), unclear: L("the passes cannot be seen well enough", "通過がよく見えない"),
 };
 const T = {
   reading: L("Reading the file…", "ファイルを読んでいます…"),
@@ -63,7 +65,7 @@ const T = {
         <p class="l"><a href={path(lang, "/time-attack/")}>{L("Time attack", "タイムアタック")}</a></p>
         <h1>{L("Lap timer", "タイムを測る")}</h1>
         <p>{L("Measure lap times from a flight video, frame by frame.", "フライトの動画から、1コマ単位でラップタイムを測ります。")}</p>
-        <p class="acts"><label class="btn yellow pick">{L("Open a video", "動画を開く")}<input type="file" id="file" accept="video/*,.mkv,.ts,.mov,.mp4" /></label> <a class="btn" id="login" href="/api/login" hidden>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn" id="outside" href="#" target="_blank" hidden>{L("View from outside", "外から撮った映像")}</a></p>
+        <p class="acts"><label class="btn yellow pick">{L("Open a video", "動画を開く")}<input type="file" id="file" accept="video/*,.mkv,.ts,.mov,.mp4" /></label> <a class="btn" id="login" href="/api/login" hidden>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn" id="outside" href="#outview" hidden>{L("View from outside", "外から撮った映像")}</a></p>
         <p id="say" role="status"></p>
         <div id="convert" hidden>
           <p>{L("AVI files and some codecs do not open in a browser. This ffmpeg command makes an MP4 and keeps the time of every frame:", "AVI や一部のコーデックは、ブラウザで開けません。次の ffmpeg コマンドで、各コマの時刻を保ったまま MP4 に変換できます。")}</p>
@@ -111,8 +113,19 @@ const T = {
       </Panel>
     </div>
 
+    <div class="w12 work" id="side" hidden>
+      <Panel n={4} id="outview" title={L("View from outside", "外から撮った映像")} sub={L("アウトサイド", "OUTSIDE")} flush>
+        <video id="outvideo" controls playsinline muted preload="metadata" aria-label={L("View from outside", "外から撮った映像")}></video>
+        <p class="pad" id="outno" hidden>{L("This browser cannot play this video.", "このブラウザでは、この動画を再生できません。")} <a id="outget" href="#" download>{L("Download it", "ダウンロードする")}</a></p>
+        <p class="cap">{L("Check here that a drone flies this course, and that the course looks like the drawing. This video has its own clock: it does not move with the one above.", "ここで、機体がこのコースを飛んでいるか、コースが図のとおりに見えるかを確かめます。この動画の時刻は、上の動画とは別です。一緒には動きません。")}</p>
+      </Panel>
+      <Panel n={5} id="order" title={L("Flying order", "通過の順番")} sub={L("オーダー", "ORDER")} flush>
+        {courses.map((c) => <div data-course={c.id} hidden><Figure lang={lang} course={c} /></div>)}
+      </Panel>
+    </div>
+
     <div class="w12" id="review" hidden>
-      <Panel n={4} id="check" title={L("This flight", "このフライト")} sub={L("ジャッジ", "JUDGE")}>
+      <Panel n={6} id="check" title={L("This flight", "このフライト")} sub={L("ジャッジ", "JUDGE")}>
         <p><b id="state"></b></p>
         <ul id="people"></ul>
         <p id="cannot"></p>
@@ -142,8 +155,9 @@ const T = {
   #measure.drop { outline: 4px dashed var(--magenta); outline-offset: 8px; }
   #say { margin-top: 1rem; font-weight: 700; } #say:empty { display: none; }
   .cmd { overflow-x: auto; background: var(--line); padding: 0.7rem 0.9rem; font: 400 0.875rem/1.5 var(--mono); white-space: nowrap; user-select: all; }
-  .work { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gap); align-items: start; scroll-margin-top: 1rem; }
+  .work:not([hidden]) { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gap); align-items: start; scroll-margin-top: 1rem; }
   #view { display: block; width: 100%; max-height: 56vh; object-fit: contain; background: var(--ink); }
+  #outvideo { display: block; width: 100%; max-height: 56vh; background: var(--ink); } #outvideo[hidden] { display: none; } #side .pad { margin: 0; }
   .ctl { padding: 0.9rem 1.1rem 0; display: grid; gap: 0.8rem; }
   .ctl p { margin: 0; }
   .bar { position: relative; padding-bottom: 0.6rem; }
@@ -171,7 +185,7 @@ const T = {
   #sendform label + p { margin-top: 1.1rem; }
   .btn:disabled { opacity: 0.5; cursor: default; } #sendsay { font-weight: 700; }
   .or { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; } .or select { min-height: 2.9rem; max-width: 100%; font: 400 1rem/1.4 var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--ink); border-radius: 0; padding: 0.4rem 0.6rem; }
-  @media (max-width: 72rem) { .work { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 72rem) { .work:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
 </style>
 
 <script>

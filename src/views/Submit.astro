@@ -13,6 +13,9 @@ const T = {
   byHand: L("Or fill it in by hand", "自分で入力する"), byAgent: L("Your flight, ready to check", "フライトの確認"),
   page: here, language: L("English", "Japanese"), courses: courses.map((c) => ({ id: c.id, name: c.name, order: letters(c).join(" ") })),
   copied: L("Copied. Paste it to your agent.", "コピーしました。エージェントに貼り付けてください。"), uncopied: L("Your browser did not allow the copy. Please copy the text below.", "ブラウザがコピーを許可しませんでした。下の文章をコピーしてください。"),
+  allowLogin: L("Your agent wants to upload a flight for you. Log in to allow it.", "エージェントが、あなたのフライトをアップロードしようとしています。許可するには、ログインしてください。"),
+  allowed: L("Allowed. Your agent goes on by itself and gives you a link when the upload is done. You check the flight there and send it.", "許可しました。エージェントがアップロードを続けます。終わるとリンクが届くので、そこで中身を確認して送ってください。"),
+  refused: L("Not allowed. Nothing was uploaded.", "許可しませんでした。何もアップロードされていません。"),
   look: L("Check and send", "確認して送る"), remove: L("Delete", "削除"), sureDraft: L("Delete this flight? Its uploaded videos are deleted.", "このフライトを削除しますか。アップロードした動画も削除されます。"),
   checking: L("Checking the file…", "ファイルを確認しています…"),
   good: L("This file can be measured. Length: {s} s.", "このファイルは測定に使えます。長さは {s} 秒です。"),
@@ -30,7 +33,8 @@ const T = {
     size: L("A video may be at most 1 GB.", "動画は1本 1 GB までです。"), type: L("Please send MP4, MOV, TS, MKV or WebM.", "MP4、MOV、TS、MKV、WebM のどれかで送ってください。"),
     parts: L("One of the drone's parts is not right. Please check the numbers.", "機体の構成に正しくない項目があります。数字を確認してください。"),
     flown: L("The date is not right.", "日付が正しくありません。"), claimed: L("The time is not right.", "タイムが正しくありません。"),
-    closed: L("This flight was sent already.", "このフライトは、もう送ってあります。"), "not-found": L("There is no such flight for this account. It may have been deleted, or your agent used the key of another account.", "このアカウントには、該当するフライトがありません。削除されたか、別のアカウントのキーで送られています。"),
+    closed: L("This flight was sent already.", "このフライトは、もう送ってあります。"), "not-found": L("There is no such flight for this account. It may have been deleted, or it was uploaded for another account.", "このアカウントには、該当するフライトがありません。削除されたか、別のアカウントで送られています。"),
+    device: L("This link does not work any more. Ask your agent to run its last command again; it then gives you a new link.", "このリンクは、もう使えません。エージェントに、最後のコマンドをもう一度実行するよう頼んでください。新しいリンクが届きます。"),
     pick: L("Please pick at least one.", "1つ以上選んでください。"),
     "per-day": L("You can send three flights in 24 hours.", "24時間に送れるのは、3フライトまでです。"),
     other: L("Something went wrong. Please try again.", "うまくいきませんでした。もう一度お試しください。"),
@@ -60,6 +64,12 @@ const files: [string, string, string][] = [
         <p id="out" class="acts" hidden><a class="btn yellow" id="login" href={`/api/login?next=${encodeURIComponent(here)}`}>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn" href={LINKS.discord}>{L("Join the server", "サーバーに参加")}</a></p>
         <p id="in" hidden><img id="face" width="44" height="44" alt="" /><span>{L("Logged in as", "ログイン中:")} <b id="who"></b></span><button class="btn" id="logout">{L("Log out", "ログアウト")}</button></p>
         <p id="say" role="status"></p>
+        <div id="allow" hidden>
+          <h2>{L("Your agent wants to upload a flight", "エージェントがフライトをアップロードしようとしています")}</h2>
+          <p>{L("Code:", "コード:")} <b class="num" id="allow-code"></b></p>
+          <p>{L("Allow it only if you started this yourself and your agent shows the same code. For six hours it can then upload flights for your check. It cannot send them, and it sees nothing else of your account.", "自分で始めた場合だけ許可してください。エージェントが出したコードと同じか、確かめてください。許可すると、6時間のあいだ、確認待ちのフライトをアップロードできます。送信はできません。アカウントのほかの情報も見えません。")}</p>
+          <p class="acts"><button class="btn yellow" id="allow-yes">{L("Allow", "許可する")}</button> <button class="btn" id="allow-no">{L("Do not allow", "許可しない")}</button></p>
+        </div>
       </div>
     </section>
     <Panel n={1} id="next" title={L("What happens next", "送ったあとの流れ")} sub={L("フロー", "FLOW")} class="w7" flush livery>
@@ -72,8 +82,9 @@ const files: [string, string, string][] = [
 
     <Panel n={2} id="agent" title={L("Let your AI agent do it", "AI エージェントに任せる")} sub={L("エージェント", "AGENT")} class="w12">
       <p>{L("Copy the instructions and paste them to an agent that can use your computer, such as Claude Code or Codex. It finds the videos, fills in the entry, adds lap times and the flight path from your logs, and uploads everything. Then you get a link: you check it and press send.", "指示文をコピーして、お使いの PC を操作できるエージェント(Claude Code や Codex など)に貼り付けてください。動画を探し、内容を書き、ログからラップタイムと飛行経路を取り出して、アップロードまで済ませます。最後にリンクが届くので、中身を確認して、送信ボタンを押すだけです。")}</p>
-      <p class="acts"><button class="btn yellow" id="copy" disabled>{L("Copy the instructions", "指示文をコピー")}</button> <span id="copysay" role="status"></span></p>
-      <p class="key"><small>{L("The text holds a key for your account. With it an agent can upload flights for your check, but not send them. It works for 30 days; a new copy ends the old key.", "文章には、あなたのアカウント用のキーが入っています。このキーでできるのは、確認待ちのフライトをアップロードすることだけです。送信はできません。有効期間は30日で、もう一度コピーすると前のキーは使えなくなります。")}</small></p>
+      <p class="acts"><button class="btn yellow" id="copy">{L("Copy the instructions", "指示文をコピー")}</button> <span id="copysay" role="status"></span></p>
+      <p class="key"><small>{L("The text holds nothing secret. Before the upload your agent gives you a link: you log in there and allow it with one click.", "文章に秘密の情報は入っていません。アップロードの前に、エージェントからリンクが届きます。そこでログインして、1回クリックすると許可できます。")}</small></p>
+      <p class="key" id="keyrow" hidden><small>{L("For a machine that runs without you:", "自分が操作しない PC で動かす場合:")} <button type="button" id="copykey">{L("copy with a key", "キー入りでコピー")}</button>{L(". The key can upload flights for your check for 30 days, but not send them. A new copy ends the old key.", "。このキーでできるのは、確認待ちのフライトをアップロードすることだけです。送信はできません。有効期間は30日で、もう一度コピーすると前のキーは使えなくなります。")}</small></p>
       <textarea id="brief" readonly hidden rows="14" aria-label={L("Instructions for the agent", "エージェントへの指示文")}></textarea>
     </Panel>
 
@@ -118,6 +129,8 @@ const files: [string, string, string][] = [
 <style>
   #check:not([hidden]) { margin-bottom: 1.5rem; } #unsure { border-left: 4px solid var(--yellow); padding-left: 1rem; margin-top: 1rem; } #unsure-text { white-space: pre-line; }
   #seen:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.5rem; } #seenlog { grid-column: 1 / -1; } figure { margin: 0; } figcaption { font-weight: 800; margin-bottom: 0.3rem; } figure small { margin-top: 0.35rem; } #seen video { display: block; width: 100%; max-height: 60vh; background: var(--ink); }
+  #allow { margin-top: 1.2rem; border: 3px solid var(--ink); background: var(--yellow); padding: 1rem 1.1rem; } #allow h2 { font-size: 1.25rem; line-height: 1.3; margin: 0 0 0.6rem; } #allow p { margin: 0 0 0.7rem; } #allow .acts { margin-bottom: 0; } #allow .btn.yellow { background: var(--ink); color: #fff; } #allow-code { font-size: 1.5rem; }
+  #copykey { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
   #brief { width: 100%; font: 400 0.8rem/1.5 var(--mono); padding: 0.8rem; border: 1.5px solid var(--ink); } #brief[hidden] { display: none; } #copysay { font-weight: 700; margin-left: 0.4rem; }
   form { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.2rem 1.5rem; }
   form[inert] { opacity: 0.45; }

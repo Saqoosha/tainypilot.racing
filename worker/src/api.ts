@@ -24,11 +24,11 @@ export type Status = "draft" | "review" | "waiting" | "measuring" | "check" | "v
 export interface MeasuredRow { entry: string; user_id: string; user_name: string; marks: string; times: string; no: string | null; step: number; created: number }
 const OPEN: Status[] = ["waiting", "measuring"], SHOWN: Status[] = [...OPEN, "check", "verified", "rejected"], SQL_OPEN = "('waiting', 'measuring')";
 /** Why a flight does not count. The words for people are in discord.ts and in the page. */
-const NO = ["gate", "cut", "pilot", "unclear"];
+const NO = ["gate", "cut", "pilot", "size", "unclear"];
 interface FileRow { entry: string; kind: Kind; key: string; name: string; type: string; size: number; upload_id: string; done: number }
 type Kind = "dvr" | "outside";
 
-const KINDS: Kind[] = ["dvr", "outside"], PART = 16 * 1024 * 1024, MAX_FILE = 1024 ** 3, PER_DAY = 3, DAY = 86400e3, REVIEWS = 5, REVIEW_DAYS = 14, KEY_DAYS = 30;
+const KINDS: Kind[] = ["dvr", "outside"], PART = 16 * 1024 * 1024, MAX_FILE = 1024 ** 3, PER_DAY = 3, DAY = 86400e3, REVIEWS = 5, REVIEW_DAYS = 14, KEY_DAYS = 30, ASK = 15 * 60e3, ALLOWED = 6 * 3600e3, ASKS = 500;
 // The type comes from the file name, never from the browser: these files are served from our own address.
 const TYPES: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", ts: "video/mp2t", mkv: "video/x-matroska", webm: "video/webm" };
 const TEXT = { builder: 60, drone: 80, computer: 160, sensors: 160, knows: 200 } as const;
@@ -46,6 +46,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, entry TEXT NOT NULL, text TEXT NOT NULL, ping TEXT)`,
   // One key for each person; a new one replaces the old one. Only its hash is kept.
   `CREATE TABLE IF NOT EXISTS keys (user_id TEXT PRIMARY KEY, user_name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
+  // Uploads without a key: a program asks, its person allows it on the submit page. Only the hash of the program's secret is kept.
+  `CREATE TABLE IF NOT EXISTS devices (hash TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, allowed INTEGER, user_id TEXT, user_name TEXT)`,
   // Entries made by an agent: what it was not sure about, and the flight data (lib/log.ts) as JSON.
   `CREATE TABLE IF NOT EXISTS extras (entry TEXT PRIMARY KEY, unsure TEXT NOT NULL, log TEXT)`,
   // What the drone is made of (lib/drone.ts), as JSON.
@@ -65,6 +67,8 @@ export async function api(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url), at = url.pathname.replace(/^\/api\//, "").split("/"), method = request.method;
   try {
     if (request.headers.has("authorization")) return await agent(request, env, at);
+    // No cookie is looked at here, and what it gives is worth nothing before a person allows it. So the check of the origin is not needed.
+    if (at[0] === "device" && at.length === 1 && method === "POST") return await ask(env);
     // Another site must not be able to act with a visitor's login.
     // Only our own pages may change something. `cf dev` behind another address rewrites Origin; Sec-Fetch-Site comes from the browser and no page can set it.
     if (method !== "GET" && method !== "HEAD" && request.headers.get("origin") !== new URL(env.SITE_URL).origin && request.headers.get("sec-fetch-site") !== "same-origin") throw new Stop(403, "origin");
@@ -77,9 +81,11 @@ export async function api(request: Request, env: Env): Promise<Response> {
     const me = await hmacOpen<Session>(env.SESSION_SECRET, "session", readCookie(request, "session"));
     if (at[0] === "me" && method === "GET") return json({ user: me && { id: me.id, name: me.name, avatar: me.avatar } });
     if (at[0] === "key" && at.length === 1 && method === "POST" && me) return await newKey(env, me);
-    if (at[0] !== "entries" && at[0] !== "key") throw new Stop(404, "not-found");
+    if (!["entries", "key", "device"].includes(at[0])) throw new Stop(404, "not-found");
     if (!me) throw new Stop(401, "login");
     await database(env);
+    if (at[0] === "device" && at.length === 2 && method === "POST") return await allow(env, me, at[1]);
+    if (at[0] !== "entries") throw new Stop(404, "not-found");
     if (at.length === 1 && method === "POST") return await create(request, env, me);
     if (at.length === 1 && method === "GET") return await mine(env, me);
     const e = await env.DB.prepare("SELECT * FROM entries WHERE id = ?").bind(at[1]).first<Entry>();
@@ -104,18 +110,40 @@ export async function api(request: Request, env: Env): Promise<Response> {
 // ---- agents
 
 const hash = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+const secret = (prefix: string) => prefix + [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+/** A program without a key asks for leave to upload. It keeps `device` to itself and shows `url`; its person opens that, compares `code` and allows it. */
+async function ask(env: Env) {
+  await database(env);
+  const now = Date.now(), n = await env.DB.prepare("SELECT count(*) AS n FROM devices WHERE allowed IS NULL AND created > ?").bind(now - ASK).first<{ n: number }>();
+  if (n!.n >= ASKS) throw new Stop(429, "busy");
+  // 32 letters without those that look alike.
+  const device = secret("tpd_"), c = [...crypto.getRandomValues(new Uint8Array(8))].map((x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join(""), code = `${c.slice(0, 4)}-${c.slice(4)}`;
+  await env.DB.prepare("INSERT INTO devices (hash, code, created) VALUES (?, ?, ?)").bind(await hash(device), code, now).run();
+  return json({ device, code, url: new URL(`/time-attack/submit/?allow=${code}`, env.SITE_URL).href, seconds: ASK / 1000 }, 201);
+}
+/** The person allows it. From then on the program can do for them what a key can: see agent(). */
+async function allow(env: Env, me: Session, code: string) {
+  const r = await env.DB.prepare("UPDATE devices SET allowed = ?, user_id = ?, user_name = ? WHERE code = ? AND allowed IS NULL AND created > ?").bind(Date.now(), me.id, me.name, code, Date.now() - ASK).run();
+  if (!r.meta.changes) throw new Stop(404, "device");
+  return json({ allowed: true });
+}
 /** A key for somebody's agent. It can only put flights up for review: see agent(). */
 async function newKey(env: Env, me: Session) {
   await database(env);
-  const key = "tpk_" + [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const key = secret("tpk_");
   await env.DB.prepare("INSERT INTO keys (user_id, user_name, hash, created) VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET user_name = excluded.user_name, hash = excluded.hash, created = excluded.created").bind(me.id, me.name, await hash(key), Date.now()).run();
   return json({ key, days: KEY_DAYS });
 }
-/** Everything a key may do: make an entry, upload its videos, put it up for review. No cookie is looked at here, so the check of the origin is not needed. */
+/** Everything a key or an allowed program may do: make an entry, upload its videos, put it up for review. No cookie is looked at here, so the check of the origin is not needed. */
 async function agent(request: Request, env: Env, at: string[]) {
-  const key = /^Bearer (tpk_[0-9a-f]{48})$/.exec(request.headers.get("authorization")!)?.[1];
+  const key = /^Bearer (tp[kd]_[0-9a-f]{48})$/.exec(request.headers.get("authorization")!)?.[1];
   await database(env);
-  const k = key && (await env.DB.prepare("SELECT * FROM keys WHERE hash = ? AND created > ?").bind(await hash(key), Date.now() - KEY_DAYS * DAY).first<{ user_id: string; user_name: string }>());
+  const h = key && (await hash(key)), now = Date.now(), device = !!key?.startsWith("tpd_");
+  const k = h && (await (device ? env.DB.prepare("SELECT user_id, user_name FROM devices WHERE hash = ? AND allowed > ?").bind(h, now - ALLOWED) : env.DB.prepare("SELECT user_id, user_name FROM keys WHERE hash = ? AND created > ?").bind(h, now - KEY_DAYS * DAY)).first<{ user_id: string; user_name: string }>());
+  if (device && at[0] === "device" && at.length === 1 && request.method === "GET") {
+    if (!k && !(await env.DB.prepare("SELECT 1 FROM devices WHERE hash = ? AND allowed IS NULL AND created > ?").bind(h, now - ASK).first())) throw new Stop(404, "device");
+    return json({ allowed: !!k });
+  }
   if (!k) throw new Stop(401, "key");
   const me: Session = { id: k.user_id, name: k.user_name, exp: 0 };
   if (at[0] === "entries" && at.length === 1 && request.method === "POST") return await create(request, env, me, true);
@@ -330,6 +358,7 @@ export async function retell(env: Env) {
   await database(env);
   const r = await env.DB.prepare("SELECT id FROM entries WHERE changed > told AND status NOT IN ('draft', 'review') ORDER BY random() LIMIT 20").all<{ id: string }>();
   for (const { id } of r.results) await sync(env, id);
+  await env.DB.prepare("DELETE FROM devices WHERE created < ?").bind(Date.now() - DAY).run();
   // Uploads given up, and reviews that nobody came for.
   const old = await env.DB.prepare("SELECT * FROM entries WHERE (status = 'draft' AND created < ?) OR (status = 'review' AND created < ?) LIMIT 20").bind(Date.now() - 2 * DAY, Date.now() - REVIEW_DAYS * DAY).all<Entry>();
   for (const e of old.results) await drop(env, e);
@@ -428,7 +457,7 @@ async function one(env: Env, me: Session, e: Entry) {
   const open = OPEN.includes(e.status), rows = m.map((x) => ({ user: x.user_id, name: x.user_name, ...(open || (e.status === "check" && !owner) ? {} : { times: JSON.parse(x.times), no: x.no }) }));
   // Discord may be down. Then the page lets people try, and the check at sending decides.
   const may = open && !mine && !measured && (await mayMeasure(env, me).catch((x) => (console.error(x), true)));
-  return json({ id: e.id, course: e.course_name, builder: e.builder, drone: e.drone, flown: e.flown, status: e.status, need: e.need, mine, measured, owner, may, rows, times: timesOf(e), reason: e.reason });
+  return json({ id: e.id, course: e.course_name, course_id: e.course, builder: e.builder, drone: e.drone, flown: e.flown, status: e.status, need: e.need, mine, measured, owner, may, rows, times: timesOf(e), reason: e.reason });
 }
 
 /** A verified flight as everybody may see it: no Discord ids, no names of the people who measured. */

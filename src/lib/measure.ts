@@ -187,14 +187,22 @@ export function start(root: HTMLElement) {
     seek.max = String(times.length - 1); say(title); $("work").hidden = false; list(); go(0); $("work").scrollIntoView({ block: "start" });
   }
 
-  const openFile = (f: File) => { sent.close(); $("outside").hidden = true; return open(f.name, () => new BlobSource(f)); };
+  /** The view from outside and the course, for a flight that somebody sent. */
+  const out = $<HTMLVideoElement>("outvideo");
+  function beside(course?: string, src?: string) {
+    $("outside").hidden = $("side").hidden = !src; out.hidden = false; $("outno").hidden = true;
+    for (const d of $("side").querySelectorAll<HTMLElement>("[data-course]")) d.hidden = d.dataset.course !== course;
+    if (src) { $<HTMLAnchorElement>("outget").href = src; out.src = src; } else if (out.hasAttribute("src")) { out.removeAttribute("src"); out.load(); }
+  }
+  out.onerror = () => { if (out.hasAttribute("src")) { out.hidden = true; $("outno").hidden = false; } };
+  const openFile = (f: File) => { sent.close(); beside(); return open(f.name, () => new BlobSource(f)); };
   /** A flight that somebody sent, from the link in its Discord post. Only members of the server may see it. */
   async function openEntry(id: string) {
     const r = await sent.load(id);
     if (r.status === 401) { $("login").hidden = false; return say(T.login); }
     if (!r.ok) return say(r.status === 404 ? T.gone : T.broken);
     const e = sent.flight!, video = (k: string) => new URL(`/api/entries/${encodeURIComponent(id)}/video/${k}`, location.href).href;
-    $<HTMLAnchorElement>("outside").href = video("outside"); $("outside").hidden = false;
+    beside(e.course_id, video("outside"));
     await open(`${e.course}: ${e.builder}, ${e.flown}`, () => remote(video("dvr")));
   }
   const u = new URL(location.href), entry = u.searchParams.get("entry"), error = u.searchParams.get("error");
@@ -216,7 +224,9 @@ export function start(root: HTMLElement) {
   $("play").onclick = play; $("mark").onclick = mark; $("auto").onclick = search; $("copy").onclick = copy;
   addEventListener("keydown", (e) => {
     if (!sink || e.metaKey || e.ctrlKey || e.altKey) return;
-    const on = e.target as HTMLElement, arrow = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+    // The other video and the figure have arrows and space of their own; M always marks.
+    const on = e.target as HTMLElement; if (on.closest("select") || (on.closest("#side") && e.key.toLowerCase() !== "m")) return;
+    const arrow = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
     if (arrow) { e.preventDefault(); stop(); go(at + arrow * (e.shiftKey ? 10 : 1)); }
     else if (e.key === " " && !on.closest("button, a, label, input[type=checkbox]")) { e.preventDefault(); play(); }
     else if (e.key.toLowerCase() === "m" && !e.repeat) mark();

@@ -13,8 +13,8 @@ async function person(who) {
 const run = String(Date.now()); await discord({ run, failPosts: 0, down: false, threads: [], edits: [], seen: [], said: [], tagged: [] });
 const [ada, bob, cyd, dan, fay, own] = [await person("ada"), await person("bob"), await person("cyd"), await person("dan"), await person("fay"), await person("own")];
 const form = { course: "cube-0", flown: "2026-12-28", claimed: 7.123, builder: "Ada", drone: "Air65", computer: "Laptop", sensors: "Camera", knows: "Map", autonomous: true, publish: true };
-async function flight(by = ada, file) {
-  const dvr = file ? new Uint8Array(fs.readFileSync(file)) : new Uint8Array(100), out = new Uint8Array(50);
+async function flight(by = ada, file, view) {
+  const dvr = file ? new Uint8Array(fs.readFileSync(file)) : new Uint8Array(100), out = view ? new Uint8Array(fs.readFileSync(view)) : new Uint8Array(50);
   const { b } = await by("entries", "POST", { ...form, files: { dvr: { name: "a.mp4", size: dvr.length }, outside: { name: "b.mp4", size: out.length } } });
   const etags = {}; for (const [k, d] of [["dvr", dvr], ["outside", out]]) etags[k] = [(await by(`entries/${b.id}/${k}/1`, "PUT", d)).b.etag];
   await by(`entries/${b.id}/done`, "POST", etags); const d = await discord(); return { id: b.id, thread: d.threads.at(-1).id };
@@ -24,11 +24,14 @@ const say = (d, t) => d.said.filter((x) => x.thread === t).map((x) => x.content)
 const br = await p.launch({ executablePath: process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
 try {
   // 1. Two people agree. Bob uses the page.
-  const a = await flight(ada, V + "num_h264.mp4"), t = JSON.parse(fs.readFileSync(V + "num.json")), at = [10, 130, 255, 390, 420], three = t[390] - t[10];
+  const a = await flight(ada, V + "num_h264.mp4", V + "num_h264.mp4"), t = JSON.parse(fs.readFileSync(V + "num.json")), at = [10, 130, 255, 390, 420], three = t[390] - t[10];
   const pg = await br.newPage(); pg.on("pageerror", (e) => console.log("PAGEERR", e.message)); pg.on("dialog", (d) => d.accept()); await pg.setViewport({ width: 1440, height: 1100 });
   await br.defaultBrowserContext().setCookie({ name: "__Host-tp-session", value: bob.cookie, domain: "localhost", path: "/", secure: true, httpOnly: true });
   const txt = (i) => pg.$eval("#" + i, (e) => e.textContent);
   await pg.goto(`${SITE}/time-attack/measure/?entry=${a.id}`); await pg.waitForFunction(() => document.getElementById("frame").textContent.includes("600"), { timeout: 10000 });
+  await pg.waitForFunction(() => document.getElementById("outvideo").readyState > 0 || !document.getElementById("outno").hidden, { timeout: 8000 });
+  { const v = await pg.evaluate(() => ({ course: [...document.querySelectorAll("#side [data-course]")].filter((d) => !d.hidden).map((d) => d.dataset.course).join(), order: [...document.querySelectorAll("#side [data-course]:not([hidden]) .route li")].map((x) => x.textContent).join(""), plays: document.getElementById("outno").hidden, drawn: document.querySelector("#side [data-course]:not([hidden]) canvas").width })); ok("page: outside video and course beside it", v.course === "cube-0" && v.order === "STSTSNWESNWE" && v.plays && v.drawn > 200, JSON.stringify(v)); }
+  { const f = await txt("frame"); await pg.evaluate(() => { const c = document.querySelector("#side [data-course]:not([hidden]) canvas"); c.focus(); for (const key of ["ArrowRight", " "]) c.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); }); await new Promise((z) => setTimeout(z, 400)); ok("page: keys in the figure do not move the video", (await txt("frame")) === f); await pg.screenshot({ path: "measure_side.png", fullPage: true }); }
   ok("page: may send, but not without three laps", await pg.evaluate(() => !document.getElementById("sendform").hidden && document.getElementById("sendtime").disabled));
   for (const i of at.slice(0, 4)) { await pg.evaluate((i) => { const s = document.getElementById("seek"); s.value = i; s.dispatchEvent(new Event("input")); }, i); await pg.waitForFunction((i) => document.getElementById("frame").textContent.startsWith(`Frame ${i + 1} `), { timeout: 5000 }, i); await pg.keyboard.press("m"); }
   await pg.evaluate(() => document.querySelectorAll("#sendform input").forEach((x) => (x.checked = true))); await (await pg.$("#check")).screenshot({ path: "review.png" });
@@ -57,7 +60,7 @@ try {
   ok("check: only the organiser sees numbers", (await own("entries/" + c.id)).b.rows[0].times["3"] === 9 && !("times" in (await bob("entries/" + c.id)).b.rows[0]));
   await br.defaultBrowserContext().setCookie({ name: "__Host-tp-session", value: own.cookie, domain: "localhost", path: "/", secure: true, httpOnly: true }); await pg.goto(`${SITE}/time-attack/measure/?entry=${c.id}`); await pg.waitForSelector("#people button", { timeout: 5000 });
   await pg.evaluate(() => document.querySelectorAll("#people button")[1].click()); await pg.waitForFunction(() => document.getElementById("state").textContent.startsWith("Verified"), { timeout: 5000 }); ok("organiser takes one in the page", (await txt("state")).includes("9.300"));
-  await pg.select("#offwhy", "pilot"); await pg.evaluate(() => document.getElementById("takeoffgo").click()); await pg.waitForFunction(() => document.getElementById("state").textContent.includes("does not count"), { timeout: 5000 }); d = await discord(); ok("organiser takes it off", say(d, c.thread).at(-1).includes("a person flew the drone") && tags(d, c.thread) === "t0,t4");
+  await pg.select("#offwhy", "size"); await pg.evaluate(() => document.getElementById("takeoffgo").click()); await pg.waitForFunction(() => document.getElementById("state").textContent.includes("does not count"), { timeout: 5000 }); d = await discord(); ok("organiser takes it off", say(d, c.thread).at(-1).includes("does not have the size in the rules") && tags(d, c.thread) === "t0,t4");
 
   // 4. A second pilot, because three flights a day is the limit. Two say no, while Discord is down: nothing is lost.
   ok("a fourth flight is refused", (await ada("entries", "POST", { ...form, files: { dvr: { name: "a.mp4", size: 1 }, outside: { name: "b.mp4", size: 1 } } })).b.error === "per-day");
@@ -67,6 +70,6 @@ try {
 
   // 5. Two people at the same moment.
   const h = await flight(fay); await Promise.all([bob, cyd].map((w) => w(`entries/${h.id}/measure`, "POST", laps(9)))); await fetch(`${SITE}/cdn-cgi/handler/scheduled`); d = await discord(); ok("same moment: one result", say(d, h.thread).filter((x) => x.startsWith("**Verified")).length === 1 && say(d, h.thread).length === 3, JSON.stringify(say(d, h.thread)));
-  await pg.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await pg.goto(`${SITE}/ja/time-attack/measure/?entry=${h.id}`); await pg.waitForSelector("#people li", { timeout: 5000 }); ok("phone: no overflow", (await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0); await (await pg.$("#check")).screenshot({ path: "review_phone.png" });
+  await pg.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await pg.goto(`${SITE}/ja/time-attack/measure/?entry=${h.id}`); await pg.waitForSelector("#people li", { timeout: 5000 }); ok("phone: outside video and course, one below the other", await pg.evaluate(() => { const [a, b] = ["outview", "order"].map((i) => document.getElementById(i).getBoundingClientRect()); return a.width > 300 && b.width > 300 && b.top >= a.bottom; })); await pg.screenshot({ path: "measure_phone.png", fullPage: true }); ok("phone: no overflow", (await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0); await (await pg.$("#check")).screenshot({ path: "review_phone.png" });
 } catch (e) { bad++; console.log("FAIL, stopped:", e.stack.split("\n").filter((l, i) => !i || /measure\.mjs/.test(l)).join(" ")); } finally { await br.close(); }
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

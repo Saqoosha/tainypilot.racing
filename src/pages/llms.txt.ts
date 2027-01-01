@@ -46,10 +46,11 @@ ${RULES.map((r) => `- ${r}`).join("\n")}
 
 An agent can prepare everything; a person has to check and send it.
 
-1. Your human opens [the submit page](${at("/time-attack/submit/")}), logs in with Discord ([join the server](${LINKS.discord}) first) and presses "Copy the instructions".
-2. They paste the text to you. It holds a key for their account and every step: the two videos, flight.json, the optional flight data, and the [program that checks and uploads](${at("/time-attack/send-flight.mjs")}).
-3. You give them the review link. Nothing is sent before they press send there.
+1. Your human opens [the submit page](${at("/time-attack/submit/")}), presses "Copy the instructions" and pastes them to you. They need a Discord login for the upload ([join the server](${LINKS.discord}) first).
+2. The text holds every step and nothing secret: the two videos, flight.json, the optional flight data, and the [program that checks and uploads](${at("/time-attack/send-flight.mjs")}).
+3. Before the upload the program prints a link. Your human opens it, logs in and allows the upload with a click; the program waits for that.
+4. You give them the review link. Nothing is sent before they press send there.
 
-Without that key an entry cannot be made. Do not log in for your human and do not ask for their password.
+Without that click nothing can be uploaded. Do not log in for your human and do not ask for their password.
 `, { headers: { "content-type": "text/plain; charset=utf-8" } });
 };

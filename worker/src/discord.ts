@@ -31,7 +31,7 @@ export async function isMember(env: Env, token: string) {
 
 /** What people typed is shown as they typed it: no headings, links or mentions out of it. */
 const plain = (s: string) => s.replace(/[\\*_~`|>#\[\]()<@:-]/g, "\\$&");
-export const REASON: Record<string, string> = { gate: "an opening was missed", cut: "the recording is cut or not at real speed", pilot: "a person flew the drone", unclear: "the passes cannot be seen well enough" };
+export const REASON: Record<string, string> = { gate: "an opening was missed", cut: "the recording is cut or not at real speed", pilot: "a person flew the drone", size: "the course does not have the size in the rules", unclear: "the passes cannot be seen well enough" };
 export const reasons = (r: string | null) => (r ?? "").split(",").map((x) => REASON[x] ?? x).join("; ");
 export const rolesOf = async (env: Env, user: string) => (await bot<{ roles: string[] }>(env, `/guilds/${env.DISCORD_GUILD_ID}/members/${user}`)).roles;
 

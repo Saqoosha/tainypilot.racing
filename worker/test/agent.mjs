@@ -13,10 +13,13 @@ const write = (n, o) => fs.writeFileSync(path.join(dir, n), JSON.stringify(o));
 try {
   await discord({ run: String(Date.now()), failPosts: 0, threads: [], edits: [], seen: [], said: [], tagged: [], mute: false });
   const page = "/time-attack/submit/", ada = await person("ada", page);
-  await ada.bringToFront(); await ada.click("#copy"); await ada.waitForFunction(() => document.getElementById("copysay").textContent, { timeout: 5000 });
+  await ada.bringToFront(); await ada.click("#copykey"); await ada.waitForFunction(() => document.getElementById("copysay").textContent, { timeout: 5000 });
   const brief = await ada.$eval("#brief", (e) => e.value), key = /--key (tpk_\w+)/.exec(brief)?.[1];
   ok("instructions copied", /^Copied/.test(await text(ada, "copysay")) && (await ada.evaluate(() => navigator.clipboard.readText())) === brief, await text(ada, "copysay"));
   ok("instructions are complete", key && brief.includes(`curl -fsS -o send-flight.mjs ${SITE}/time-attack/send-flight.mjs`) && brief.includes("cube-3 (CUBE 3)") && !/undefined|\[object/.test(brief));
+  const keyText = brief; await ada.click("#copy"); await ada.waitForFunction((k) => document.getElementById("brief").value !== k, { timeout: 5000 }, keyText);
+  const plainText = await ada.$eval("#brief", (e) => e.value); ok("plain instructions: no key", !/tpk_|--key|undefined/.test(plainText) && /press "Allow"/.test(plainText));
+  { const c = await br.createBrowserContext(), g = await c.newPage(); await g.goto(SITE + page, { waitUntil: "load" }); await settled(g); await g.click("#copy"); await g.waitForFunction(() => !document.getElementById("brief").hidden, { timeout: 5000 }); ok("can be copied without a login", (await g.$eval("#brief", (e) => e.value)) === plainText && (await g.$eval("#keyrow", (e) => e.hidden))); await c.close(); }
   fs.writeFileSync(path.join(dir, "send-flight.mjs"), await (await fetch(SITE + "/time-attack/send-flight.mjs")).text());
 
   // A made-up flight: the planned line of the course, four laps of 2.5 s from 3 s on.
@@ -33,6 +36,20 @@ try {
   write("flight.json", { ...entry, parts: { weight_g: "heavy" } }); r = await run(...to, "--check"); ok("bad weight refused", r.code === 1 && /weight_g: a number in g/.test(r.out), r.out);
   write("flight.json", { ...entry, sensors: undefined }); r = await run(...full); ok("missing field named", r.code === 1 && /missing: sensors/.test(r.out), r.out); write("flight.json", entry);
   r = await run(...to, "--key", "tpk_" + "0".repeat(48)); ok("wrong key refused", r.code === 1 && /401 key/.test(r.out), r.out);
+  // Without a key: the program shows a link and waits, a person allows it.
+  const waiting = (...a) => { const c = execFile("node", [path.join(dir, "send-flight.mjs"), ...to, "--no-open", ...a], { cwd: dir }); let out = ""; c.stdout.on("data", (d) => (out += d)); c.stderr.on("data", (d) => (out += d)); const end = new Promise((z) => c.on("close", (code) => z({ code, out }))); return { end, stop: () => c.kill(), link: async () => { for (let i = 0; i < 100; i++) { const m = /\n(http\S+allow=([A-Z2-9]{4}-[A-Z2-9]{4}))\n/.exec(out); if (m) return m; await new Promise((z) => setTimeout(z, 100)); } throw new Error("no link: " + out); } }; };
+  { const w = waiting(), [, url, code] = await w.link(), c = await br.createBrowserContext(), g = await c.newPage(); await g.goto(url, { waitUntil: "load" }); await settled(g);
+    ok("link without a login: asks for it", /Log in to allow/.test(await text(g, "say")) && (await g.$eval("#allow", (e) => e.hidden)) && (await g.$eval("#login", (e) => decodeURIComponent(e.href))).includes("allow=" + code)); await c.close();
+    const before = (await call(ada, "entries")).b.entries.length; await ada.goto(url, { waitUntil: "load" }); await ada.waitForSelector("#allow:not([hidden])", { timeout: 5000 }); ok("the page shows the same code", (await text(ada, "allow-code")) === code); await ada.screenshot({ path: "allow.png" });
+    ok("nothing uploaded before the click", (await call(ada, "entries")).b.entries.length === before);
+    await ada.click("#allow-yes"); await ada.waitForFunction(() => /^Allowed/.test(document.getElementById("say").textContent), { timeout: 5000 }); ok("link works once", (await call(ada, `device/${code}`, { method: "POST" })).s === 404 && !(await ada.evaluate(() => location.search)));
+    const e = await w.end, rid = /review=(\S+)/.exec(e.out)?.[1]; ok("uploaded after the click, without a key", e.code === 0 && rid && !/tp[dk]_/.test(e.out), e.out); ok("it is hers, and not sent", (await call(ada, `entries/${rid}/review`)).s === 200 && (await discord()).threads.length === 0);
+    await call(ada, "entries/" + rid, { method: "DELETE" }); }
+  { const dev = async (t, at = "device", method = "GET") => { const x = await fetch(`${SITE}/api/${at}`, { method, headers: { authorization: "Bearer " + t } }); return { s: x.status, b: await x.json() }; };
+    const a = await (await fetch(SITE + "/api/device", { method: "POST" })).json(); ok("not allowed yet", (await dev(a.device)).b.allowed === false && (await dev(a.device, "entries", "POST")).s === 401); ok("unknown program", (await dev("tpd_" + "0".repeat(48))).s === 404);
+    ok("allowing needs a login", (await fetch(`${SITE}/api/device/${a.code}`, { method: "POST", headers: { origin: SITE } })).status === 401); ok("another site cannot allow it", (await fetch(`${SITE}/api/device/${a.code}`, { method: "POST", headers: { origin: "https://evil.example" } })).status === 403);
+    await call(ada, `device/${a.code}`, { method: "POST" }); ok("allowed: it can only upload", (await dev(a.device)).b.allowed === true && (await dev(a.device, "entries")).s === 403 && (await dev(a.device, "key", "POST")).s === 403); }
+  { await ada.goto(SITE + page + "?allow=AAAA-AAAA", { waitUntil: "load" }); await ada.waitForSelector("#allow:not([hidden])", { timeout: 5000 }); await ada.click("#allow-yes"); await ada.waitForFunction(() => /does not work any more/.test(document.getElementById("say").textContent), { timeout: 5000 }); ok("old link: told so", await ada.$eval("#allow", (e) => e.hidden)); }
   r = await run(...full); const link = /\nhttp\S+review=(\S+)/.exec(r.out), id = link?.[1]; ok("uploaded for review", r.code === 0 && id, r.out);
   ok("nothing on Discord yet", (await discord()).threads.length === 0);
 
@@ -66,7 +83,7 @@ try {
   await ada.goto(`${SITE}/ja/time-attack/flight/?id=${id}`, { waitUntil: "networkidle2" }); ok("flight page shows the data", await ada.evaluate(() => !document.getElementById("data").hidden && document.querySelectorAll(".laps li").length === 4 && !document.querySelector(".log .stage").hidden));
   await ada.evaluate(() => { document.getElementById("dvr").currentTime = 6; }); await new Promise((x) => setTimeout(x, 600)); await ada.screenshot({ path: "flight_log.png", fullPage: true });
   await ada.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await ada.goto(`${SITE}/ja/time-attack/flight/?id=${id}`, { waitUntil: "networkidle2" }); ok("phone: no overflow", (await ada.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
-  await ada.goto(SITE + "/ja" + page, { waitUntil: "networkidle2" }); await ada.click("#copy"); await ada.waitForFunction(() => document.getElementById("brief").value, { timeout: 5000 }); ok("phone, submit page: no overflow", (await ada.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+  await ada.goto(SITE + "/ja" + page, { waitUntil: "networkidle2" }); await ada.click("#copykey"); await ada.waitForFunction(() => document.getElementById("brief").value, { timeout: 5000 }); ok("phone, submit page: no overflow", (await ada.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
   ok("a new copy ends the old key", (await bearer("entries", "POST", "{}")) === 401);
 
   const k2 = /--key (tpk_\w+)/.exec(await ada.$eval("#brief", (e) => e.value))[1]; await ada.setViewport({ width: 1300, height: 1000 }); write("flight.json", { ...entry, log: undefined });

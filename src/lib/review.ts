@@ -2,7 +2,7 @@
 import type { Mark } from "./laps";
 
 export interface Flight {
-  id: string; course: string; builder: string; flown: string; status: string; need: number; mine: boolean; measured: boolean; owner: boolean; may: boolean; reason: string | null;
+  id: string; course: string; course_id: string; builder: string; flown: string; status: string; need: number; mine: boolean; measured: boolean; owner: boolean; may: boolean; reason: string | null;
   times: Record<string, number>; rows: { user: string; name: string; times?: Record<string, number>; no?: string | null }[];
 }
 const s3 = (t: number) => t.toFixed(3);

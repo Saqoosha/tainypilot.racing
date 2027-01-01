@@ -73,7 +73,7 @@ export function start(root: HTMLElement) {
   const ready = () => { send.disabled = busy || (!!looking && !seen) || !["autonomous", "publish"].every((n) => (form.elements.namedItem(n) as HTMLInputElement).checked); };
   form.addEventListener("input", ready);
   recall(); ready();
-  const asked = new URL(location.href).searchParams, wanted = { course: asked.get("course"), review: asked.get("review") };
+  const asked = new URL(location.href).searchParams, wanted = { course: asked.get("course"), review: asked.get("review"), allow: asked.get("allow") };
 
   async function upload(id: string, part: number, onPart: (bytes: number) => void) {
     const etags: Record<Kind, string[]> = { dvr: [], outside: [] };
@@ -131,13 +131,23 @@ export function start(root: HTMLElement) {
     busy = false; ready();
   }
 
-  // ---- the instructions for an agent, with a fresh key
-  $("copy").onclick = async () => {
-    const text = api<{ key: string; days: number }>("key", { method: "POST" }).then(({ key, days }) => instructions({ key, days, page: new URL(T.page, location.origin).href, language: T.language, courses: T.courses }));
+  // ---- a program that asks to upload for this person (?allow=CODE)
+  const allowBox = (on: boolean) => { $("allow").hidden = !on; if (!on) { const u = new URL(location.href); u.searchParams.delete("allow"); history.replaceState(null, "", u); } };
+  $("allow-code").textContent = wanted.allow ?? ""; $("allow-no").onclick = () => { allowBox(false); $("say").textContent = T.refused; };
+  $("allow-yes").onclick = async () => {
+    const b = $<HTMLButtonElement>("allow-yes"); b.disabled = true;
+    try { await api(`device/${encodeURIComponent(wanted.allow!)}`, { method: "POST" }); allowBox(false); $("say").textContent = T.allowed; } catch (e) { console.error(e); if (e instanceof Failed && e.code === "device") allowBox(false); $("say").textContent = errorText(e); }
+    b.disabled = false;
+  };
+
+  // ---- the instructions for an agent. Only the second button makes a key
+  const copyText = async (withKey: boolean) => {
+    const text = (withKey ? api<{ key: string; days: number }>("key", { method: "POST" }) : Promise.resolve(undefined)).then((key) => instructions({ key, page: new URL(T.page, location.origin).href, language: T.language, courses: T.courses }));
     // Safari only copies when the promise is handed over inside the click.
     const copied = (window.ClipboardItem ? navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((t) => new Blob([t], { type: "text/plain" })) })]) : text.then((t) => navigator.clipboard.writeText(t))).then(() => true, () => false);
     try { const area = $<HTMLTextAreaElement>("brief"); area.value = await text; area.hidden = false; $("copysay").textContent = (await copied) ? T.copied : T.uncopied; } catch (e) { console.error(e); $("copysay").textContent = errorText(e); }
   };
+  $("copy").onclick = () => copyText(false); $("copykey").onclick = () => copyText(true);
 
   form.onsubmit = async (ev) => {
     ev.preventDefault();
@@ -182,11 +192,12 @@ export function start(root: HTMLElement) {
   }
   async function me() {
     const { user } = await api<{ user: { id: string; name: string; avatar?: string | null } | null }>("me");
-    $("out").hidden = !!user; $("in").hidden = !user; form.inert = !user; $<HTMLButtonElement>("copy").disabled = !user; $("none").hidden = false; $("mine").replaceChildren();
+    $("out").hidden = !!user; $("in").hidden = !user; form.inert = !user; $("keyrow").hidden = !user; if (wanted.allow && !user && !$("say").textContent) $("say").textContent = T.allowLogin; $("none").hidden = false; $("mine").replaceChildren();
     if (!user) return;
     $("who").textContent = user.name;
     $<HTMLImageElement>("face").src = "https://cdn.discordapp.com/" + (user.avatar ? `avatars/${user.id}/${user.avatar}.png?size=96` : `embed/avatars/${Number((BigInt(user.id) >> 22n) % 6n)}.png`);
     const b = form.elements.namedItem("builder") as HTMLInputElement; b.value ||= user.name;
+    if (wanted.allow) $("allow").hidden = false;
     await list();
     if (wanted.review && !looking) await look(wanted.review).catch((e) => { if (e instanceof Failed && e.code === "other") throw e; $("say").textContent = errorText(e); });
   }

@@ -24,7 +24,7 @@ That nobody touches the sticks cannot be seen in a video. The entrant declares i
 
 ## Flights prepared by an AI agent
 
-The submit page gives a text to paste to an agent (`../src/lib/agent.ts`), with a key for that Discord account (only its hash is kept, 30 days, one for each person). With `Authorization: Bearer` the API only makes an entry, takes its parts and puts it up for review: the agent cannot send, read or delete. Its person opens `/time-attack/submit/?review=ID`, sees everything, confirms and sends with their own login. Reviews are kept for 14 days, at most five for each person; uploads given up for two days.
+The submit page gives a text to paste to an agent (`../src/lib/agent.ts`), which holds nothing secret. Before the upload the program asks (`POST /api/device`), shows a link with a code (`/time-attack/submit/?allow=CODE`, 15 minutes) and waits (`GET /api/device`); its person logs in there and allows it, for six hours. A second button makes a text with a key for machines without a person (30 days, one for each person). Of both only the hash is kept. With `Authorization: Bearer` the API only makes an entry, takes its parts and puts it up for review: the agent cannot send, read or delete. Its person opens `/time-attack/submit/?review=ID`, sees everything, confirms and sends with their own login. Reviews are kept for 14 days, at most five for each person; uploads given up for two days.
 
 Agents run `/time-attack/send-flight.mjs` (`../tools/send-flight.ts`, built by `../scripts/agent-script.mjs`). Optional flight data (`../src/lib/log.ts`: laps, passes, path, details) is hidden from the people who measure and public with the verified flight.
 
