@@ -23,7 +23,7 @@ const rules: [string, string][] = [
   [L("Who measures", "測る人"), L(`<a href="${path(lang, "/time-attack/submit/")}">Send your flight</a> with a login from our <a href="${LINKS.discord}">Discord server</a>. Two members measure it without knowing each other's result, three if it would be the fastest. When they agree, the time goes on the board and both videos become public. Simulator runs do not count.`, `<a href="${LINKS.discord}">Discord サーバー</a>のアカウントでログインして、<a href="${path(lang, "/time-attack/submit/")}">フライトを送ってください</a>。メンバー2人が、お互いの結果を知らずに測ります。1位になるタイムは3人で測ります。結果が一致すると、タイムが一覧に載り、動画が2本とも公開されます。シミュレーターのタイムは対象外です。`)],
 ];
 ---
-<Base lang={lang} page={`/time-attack/${c.id}/`} title={`${c.name} | ${L("tAInyPilot time attack", "tAInyPilot タイムアタック")}`} description={c.summary[lang]}>
+<Base lang={lang} data={`/api/courses/${c.id}`} page={`/time-attack/${c.id}/`} title={`${c.name} | ${L("tAInyPilot time attack", "tAInyPilot タイムアタック")}`} description={c.summary[lang]}>
   <div class="grid">
     <section class="panel lead w5">
       <div class="body">

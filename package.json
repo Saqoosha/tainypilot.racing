@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "astro build && node scripts/agent-script.mjs && node scripts/ja-spacing.mjs",
+    "build": "astro build && node scripts/agent-script.mjs && node scripts/markdown.mjs && node scripts/ja-spacing.mjs",
     "serve": "node scripts/serve.mjs",
     "check": "node scripts/check-links.mjs"
   },
@@ -15,5 +15,8 @@
     "@fontsource/michroma": "^6.0.0",
     "astro": "^7.5.3",
     "mediabunny": "^1.66.8"
+  },
+  "devDependencies": {
+    "turndown": "^7.2.5"
   }
 }

@@ -8,8 +8,8 @@ import "@fontsource/ibm-plex-sans-jp/400.css";
 import "@fontsource/ibm-plex-sans-jp/700.css";
 import "../styles/site.css";
 import { LINKS, path, pick, type Lang } from "../i18n/lang";
-interface Props { lang: Lang; page: string; title: string; description: string }
-const { lang, page, title, description } = Astro.props;
+interface Props { lang: Lang; page: string; title: string; description: string; /** The same content as JSON, for programs and AI agents. Not shown. */ data?: string }
+const { lang, page, title, description, data } = Astro.props;
 const L = pick(lang), url = (l: Lang) => new URL(path(l, page), Astro.site).href;
 const nav: [string, string][] = [
   ["/time-attack/", L("Time attack", "タイムアタック")],
@@ -28,6 +28,9 @@ const real = page !== "/404/", attack = page.startsWith("/time-attack/");
     {real && <link rel="alternate" hreflang="en" href={url("en")} />}
     {real && <link rel="alternate" hreflang="ja" href={url("ja")} />}
     {real && <link rel="alternate" hreflang="x-default" href={url("en")} />}
+    {data && <link rel="alternate" type="application/json" href={data} title="Course data" />}
+    {real && <link rel="alternate" type="text/markdown" href={path(lang, page) + "index.md"} title="This page as Markdown" />}
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="For AI agents" />
     <link rel="icon" href="/app-icon-mark.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <meta property="og:title" content={title} />

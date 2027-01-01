@@ -34,6 +34,10 @@ npm run check          # every link of the running preview
 
 `SITE=https://...` sets the public address when building. With the Worker, a stand-in for Discord and all tests: see [worker/README.md](worker/README.md).
 
+## For AI agents
+
+`/llms.txt` is the way in. Every page is also there as Markdown (`index.md` beside it), all of them in `/llms-full.txt`, and the open API in `/openapi.json`. `scripts/markdown.mjs` makes the Markdown from the built pages, so there is no second text to keep up to date.
+
 ## Add a course
 
 One file in `src/data/courses/`. The file name does not matter, `id` is the address: `/time-attack/<id>/`. Lists, course pages, boards and figures come from these files. The build stops with a message when a date, a letter or a time is wrong, or when the path does not go through an opening.

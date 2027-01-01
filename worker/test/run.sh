@@ -2,6 +2,7 @@
 # Every test, against a local Worker and the stand-in for Discord. Nothing reaches Cloudflare or Discord. Build the site first (SITE=http://localhost:4332 npm run build).
 cd ${0:a:h} || exit 1
 [ -f videos/big.mp4 ] || sh videos.sh
+cp ../static/_headers ../static/robots.txt ../../dist/
 rm -rf ../.cloudflare/state ../.wrangler/state # the entries of the last run would change the boards
 zsh dev.sh > dev.log 2>&1 & dev=$!
 trap 'kill $(lsof -nP -tiTCP:4332 -tiTCP:4340 -sTCP:LISTEN) 2>/dev/null' EXIT
