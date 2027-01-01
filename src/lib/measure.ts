@@ -97,7 +97,7 @@ export function start(root: HTMLElement) {
   const go = (i: number) => { if (!times.length) return; at = Math.max(0, Math.min(times.length - 1, i)); seek.value = String(at); show(); };
   const say = (t: string) => { $("say").textContent = t; };
 
-  const both = pair(root, T, () => (shown >= 0 && times.length ? times[shown] : null), () => stop());
+  const both = pair(root, T, () => (shown >= 0 && times.length ? times[shown] : null), () => stop(), (t) => go(indexAt(t)));
   function stop() { const was = playing; playing = 0; $("play").textContent = T.play; if (was && shown >= 0 && times.length) { label(); both.stop(times[shown]); } }
   async function play() {
     if (!sink) return;
