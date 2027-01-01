@@ -3,7 +3,7 @@ import { measuring } from "./measurer";
 import type { Mark } from "./laps";
 
 export interface Flight {
-  id: string; course: string; course_id: string; builder: string; flown: string; status: string; need: number; mine: boolean; measured: boolean; owner: boolean; may: boolean; check: boolean; /** Has seen the marks of another before. */ looked: boolean; reason: string | null;
+  id: string; course: string; course_id: string; builder: string; flown: string; status: string; need: number; mine: boolean; measured: boolean; /** May take their measurement back. */ back: boolean; owner: boolean; may: boolean; check: boolean; /** Has seen the marks of another before. */ looked: boolean; reason: string | null;
   times: Record<string, number>; rows: { user: string; name: string; times?: Record<string, number>; no?: string | null; by_ai: boolean; checked: boolean; ai?: string | null; method?: string | null; notes?: string | null }[];
 }
 const s3 = (t: number) => t.toFixed(3);
@@ -38,7 +38,7 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
     $("checkbox").hidden = !f.check || checking; if (!f.may) checking = false; $("compare").hidden = !checking;
     $("sendform").hidden = !f.may; $("aibox").hidden = $("aijump").hidden = !f.may || checking || f.looked; $("checkjump").hidden = $("checkbox").hidden;
     $("whynot").innerHTML = $("cannot").innerHTML = f.may || !["waiting", "measuring"].includes(f.status) ? "" : f.mine ? T.own : f.measured ? T.already : T.role;
-    $("whynot").hidden = !$("whynot").textContent;
+    $("whynot").hidden = !$("whynot").textContent; $("backbox").hidden = !f.back;
     $("takeoff").hidden = !f.owner || ["rejected", "withdrawn"].includes(f.status);
     ready();
   }
@@ -56,6 +56,11 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
   $("aicopy").onclick = async () => {
     const u = new URL(location.pathname, location.origin); u.searchParams.set("entry", e!.id); const a = $<HTMLTextAreaElement>("aibrief"); a.value = measuring({ flight: u.href, language: T.language }); a.hidden = false;
     $("aisay").textContent = await navigator.clipboard.writeText(a.value).then(() => T.copiedAi, () => T.uncopied);
+  };
+  $("backgo").onclick = async () => {
+    if (!confirm(T.sureBack)) return;
+    const r = await fetch(`/api/entries/${e!.id}/measure`, { method: "DELETE" }), x = await r.json().catch(() => ({}));
+    note(r.ok ? T.takenBack : T.sendErrors[x.error] ?? T.sendErrors.other); await load(e!.id);
   };
   $("sendno").onclick = () => { const no = $<HTMLSelectElement>("why").value; if (!no) return note(T.pick); if (confirm(T.sureNo)) send("measure", { no }); };
   $("takeoffgo").onclick = () => { const no = $<HTMLSelectElement>("offwhy").value; if (!no) return note(T.pick); if (confirm(T.sureOff)) send("decide", { no }); };

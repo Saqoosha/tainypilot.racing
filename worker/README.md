@@ -8,7 +8,7 @@ Static pages, byte ranges for the videos of the site (`src/index.js`), and `/api
 2. `/time-attack/submit/`: the form and two videos (the drone's own recording, a view from outside), at most 1 GB each, three flights a day. The browser checks that it can decode both, takes the recording place and the camera model out, then sends parts of 16 MB through the Worker into R2.
 3. One forum post for each flight. The claimed time is not in the post and is not given to people who measure.
 4. The post links to `/time-attack/measure/?entry=ID`, which opens the recording for members.
-5. People with the timer role send their marks, or a reason why the flight does not count, once each, never for their own flight. The Worker works out the times from the marks. Nobody sees numbers before the flight is settled, the organiser neither.
+5. People with the timer role send their marks, or a reason why the flight does not count, once each, never for their own flight. The Worker works out the times from the marks. Nobody sees numbers before the flight is settled, the organiser neither. Until then everybody may take their own measurement back once for each flight (`DELETE /api/entries/ID/measure`, `taken`) and measure again; the thread says so.
 6. `src/verdict.ts` decides: two people within one frame settle it (mean), three when they differ or when it would be the fastest on the board (the middle one, if another is within a frame of it). Two "does not count" reject it. What three cannot settle goes to the organiser, who takes one person's time. The organiser can also take any flight off.
 7. A verified flight is on the board, and public with both videos at `/time-attack/flight/?id=ID`. One row for each Discord account, not for each typed name. Withdrawn or taken off: gone at once.
 
@@ -30,7 +30,7 @@ Agents run `/time-attack/send-flight.mjs` (`../tools/send-flight.ts`, built by `
 
 ## Measured by an AI
 
-A timer may let an AI of their own measure a flight. The lap timer gives the instructions (`../src/lib/measurer.ts`); the program is `/time-attack/measure-flight.mjs` (`../tools/measure-flight.ts`). It asks for leave like the upload does, but for one flight (`devices.entry`): then it may read the two videos and send one measurement for that person. It is not told the claimed time, the names of the files or who measured. What the AI says about itself is in `reports`. An AI counts like its person, but never settles a flight without somebody who measured without one (`src/verdict.ts`).
+A timer may let an AI of their own measure a flight. The lap timer gives the instructions (`../src/lib/measurer.ts`); the program is `/time-attack/measure-flight.mjs` (`../tools/measure-flight.ts`). It asks for leave like the upload does, but for one flight (`devices.entry`): then it may read the two videos and send one measurement for that person. It is not told the claimed time, the names of the files or who measured. What the AI says about itself is in `reports`. An AI counts like its person, but never settles a flight without somebody who measured without one (`src/verdict.ts`). It may say that a flight does not count only after its person agreed (`agreed`).
 
 ## Checking instead of measuring
 

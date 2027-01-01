@@ -16,9 +16,10 @@ import { Client, pause, stop } from "./client";
 const HELP: Record<string, string> = {
   key: "The permission is over. Run \"get\" again; your human then allows it with a click.", device: "Nobody allowed it in time. Run the same command again for a new link.", busy: "Too many programs are asking right now. Try again in some minutes.",
   closed: "This flight is settled or gone. It needs no measurement any more.", "not-found": "There is no such flight.", again: "Your human has measured this flight already, or it was settled meanwhile.", looked: "Your human has seen the marks of another for this flight. An AI cannot measure it for them any more.", role: "Your human does not have the timer role on Discord.", own: "This is your human's own flight. Others have to measure it.",
+  agreed: "A \"no\" needs your human's yes first. Show them what you found, and wait. When they agree, add \"agreed\": true to measurement.json and send again.",
   checks: "gates, uncut, autonomous and size must all be true, or give \"no\".", three: "Three laps in a row that count are needed.", ai: "ai: who measured, 1 to 80 characters.", method: "method: how you measured, 1 to 1000 characters.", notes: "notes: at most 1000 characters.", discord: "Discord does not answer. Try again in a minute.",
 };
-const NO = ["gate", "cut", "pilot", "size", "unclear"], FIELDS = ["marks", "skip", "passes", "gates", "uncut", "autonomous", "size", "no", "ai", "method", "notes"];
+const NO = ["gate", "cut", "pilot", "size", "unclear"], FIELDS = ["marks", "skip", "passes", "gates", "uncut", "autonomous", "size", "no", "agreed", "ai", "method", "notes"];
 const { values: o, positionals: [what] } = parseArgs({ allowPositionals: true, options: { flight: { type: "string" }, check: { type: "boolean" }, "no-open": { type: "boolean" } } });
 if (!["get", "send"].includes(what) || !o.flight) stop("usage: node measure-flight.mjs get|send --flight LINK_TO_THE_FLIGHT [--check]");
 const page = new URL(o.flight!), id = page.searchParams.get("entry") ?? ""; if (!/^[0-9a-f-]{36}$/.test(id)) stop("--flight: the link must end in ?entry=...");
@@ -57,7 +58,7 @@ if (what === "get") {
   const m = json(at("measurement.json")) as Record<string, any>, strange = Object.keys(m).filter((k) => !FIELDS.includes(k)); if (strange.length) stop(`unknown fields: ${strange.join(", ")}. Known: ${FIELDS.join(", ")}`);
   for (const [k, max] of [["ai", 80], ["method", 1000], ["notes", 1000]] as const) { const v = m[k] ?? ""; if (typeof v !== "string" || v.trim().length > max || (k !== "notes" && !v.trim())) stop(HELP[k]); }
   const say = { ai: m.ai, method: m.method, notes: m.notes ?? "" }; let body: object;
-  if (m.no != null) { if (!NO.includes(m.no)) stop(`no: one of ${NO.join(", ")}`); body = { ...say, no: m.no }; console.log(`The flight does not count: ${m.no}`); } else {
+  if (m.no != null) { if (!NO.includes(m.no)) stop(`no: one of ${NO.join(", ")}`); if (!o.check && m.agreed !== true) stop(HELP.agreed); body = { ...say, no: m.no, agreed: true }; console.log(`The flight does not count: ${m.no}`); } else {
     if (![m.gates, m.uncut, m.autonomous, m.size].every((x) => x === true)) stop(HELP.checks);
     const t = await framesOf(at((json(at("flight.json")) as { files: { dvr: string } }).files.dvr)), n = m.marks as number[], skip = (m.skip ?? []) as number[];
     if (!Array.isArray(n) || n.length < 4 || n.length > 300 || !n.every((x, i) => Number.isInteger(x) && x >= 1 && x <= t.length && (!i || x > n[i - 1]))) stop(`marks: 4 to 300 frame numbers from frames.csv (1 to ${t.length}), each later than the one before`);

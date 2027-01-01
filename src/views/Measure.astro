@@ -42,6 +42,7 @@ const T = {
   measureIt: L("Measure", "測る"), isMine: L("your own flight", "自分のフライト"), isDone: L("you have measured it", "測定済み"), noneOpen: L("No flight waits for a measurement right now.", "いま測定待ちのフライトはありません。"),
   no: NO, use: L("Use this time", "このタイムを使う"), pick: L("Please choose a reason.", "理由を選んでください。"),
   sureNo: L("Send that this flight does not count?", "このフライトは対象外、と送りますか。"), sureOff: L("Take this flight off?", "このフライトを取り下げますか。"),
+  sureBack: L("Take your measurement back? This works only once for this flight.", "測定を取り消しますか。このフライトで取り消せるのは1回だけです。"), takenBack: L("Your measurement is taken back. You can measure this flight again.", "測定を取り消しました。このフライトは、もう一度測れます。"),
   thanks: L("Thank you. Your measurement is saved.", "ありがとうございます。測定結果を保存しました。"),
   own: L("This is your own flight. Others measure it.", "これはあなたのフライトです。ほかの人が測ります。"), already: L("You have measured this flight.", "このフライトは測定済みです。"),
   role: L(`Only people with the timer role on Discord can send a measurement. If you want to help, write in <a href="${LINKS.chat}">#time-attack-chat</a> on our server.`, `測定結果を送れるのは、Discord でタイマーのロールを持つ人だけです。手伝ってくださる方は、サーバーの <a href="${LINKS.chat}">#time-attack-chat</a> に書いてください。`),
@@ -50,6 +51,7 @@ const T = {
     role: L("You do not have the timer role on Discord.", "Discord のタイマーのロールがありません。"), again: L("You have measured this flight, or it was settled meanwhile. Please reload the page.", "測定済みか、その間に結果が確定しました。ページを開き直してください。"),
     own: L("This is your own flight. Others measure it.", "これはあなたのフライトです。ほかの人が測ります。"), device: L("This link does not work any more. Ask your AI to run its command again; it then gives you a new link.", "このリンクは、もう使えません。AI に、コマンドをもう一度実行するよう頼んでください。新しいリンクが届きます。"),
     uncheckable: L("This flight has to be measured on its own. Please mark the laps yourself.", "このフライトは、独立した測定が必要です。自分でラップに印を付けてください。"), looked: L("You have seen the marks of another for this flight. An AI of yours cannot measure it any more; please check the marks yourself.", "このフライトでは、ほかの人の印をもう見ています。AI に測ってもらうことはできません。自分で印を確認してください。"),
+    once: L("You have taken a measurement of this flight back before. That works only once.", "このフライトの測定は、前に取り消しています。取り消せるのは1回だけです。"),
     closed: L("This flight is settled already.", "このフライトは、もう結果が出ています。"), checks: L("Please tick all three boxes, or send that the flight does not count.", "3つすべてにチェックを入れるか、対象外として送ってください。"),
     three: L("Three laps in a row are needed.", "連続3ラップが必要です。"), login: L("Please log in again.", "もう一度ログインしてください。"), other: L("Something went wrong. Please try again.", "うまくいきませんでした。もう一度お試しください。"),
   },
@@ -88,7 +90,7 @@ const T = {
           <p id="todosay">{L("Log in with Discord to see them.", "Discord でログインすると表示されます。")}</p>
           <ul id="todolist"></ul>
         </div>
-        <Allow lang={lang} title={L("Your AI wants to measure this flight", "AI がこのフライトを測ろうとしています")} text={L("Allow it only if you started this yourself and your AI shows the same code. For six hours it can then download the two videos of this flight and send one measurement under your name. Once it has sent one, you cannot measure this flight yourself.", "自分で始めた場合だけ許可してください。AI が出したコードと同じか、確かめてください。許可すると、6時間のあいだ、このフライトの動画2本をダウンロードして、あなたの名前で測定結果を1回送れます。AI が送ったあとは、同じフライトを自分で測ることはできません。")} />
+        <Allow lang={lang} title={L("Your AI wants to measure this flight", "AI がこのフライトを測ろうとしています")} text={L("Allow it only if you started this yourself and your AI shows the same code. For six hours it can then download the two videos of this flight and send one measurement under your name. What it sends counts as your measurement. Until the flight is settled you can take it back once.", "自分で始めた場合だけ許可してください。AI が出したコードと同じか、確かめてください。許可すると、6時間のあいだ、このフライトの動画2本をダウンロードして、あなたの名前で測定結果を1回送れます。AI が送った結果は、あなたの測定として数えます。結果が確定するまでなら、1回だけ取り消せます。")} />
         <div id="convert" hidden>
           <p>{L("AVI files and some codecs do not open in a browser. This ffmpeg command makes an MP4 and keeps the time of every frame:", "AVI や一部のコーデックは、ブラウザで開けません。次の ffmpeg コマンドで、各コマの時刻を保ったまま MP4 に変換できます。")}</p>
           <p class="cmd"><code>ffmpeg -i input.avi -fps_mode passthrough -c:v libx264 -crf 18 -pix_fmt yuv420p output.mp4</code></p>
@@ -168,6 +170,10 @@ const T = {
         <p><b id="state"></b></p>
         <ul id="people"></ul>
         <p id="cannot"></p>
+        <div id="backbox" hidden>
+          <p>{L("Sent by mistake, or your AI was not done? Until the flight is settled you can take your measurement back once and measure again. The thread on Discord will show that you did.", "間違えて送ったときや、AI が途中で送ってしまったときは、結果が確定するまでなら1回だけ取り消して、測り直せます。取り消したことは Discord のスレッドに残ります。")}</p>
+          <p><button class="btn" type="button" id="backgo">{L("Take my measurement back", "自分の測定を取り消す")}</button></p>
+        </div>
         <div id="checkbox" hidden>
           <h3>{L("Quick way: check the marks of another", "早い方法: ほかの人の印を確認する")}</h3>
           <p>{L("Somebody has measured this flight. You can check their marks instead of starting from nothing: a few minutes. You do not see the times.", "このフライトは、もう誰かが測っています。最初から測る代わりに、その印を確認するだけでもかまいません。数分で終わります。タイムは見えません。")}</p>

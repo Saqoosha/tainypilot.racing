@@ -67,11 +67,13 @@ Talk to me in ${b.language}. Write the measurement in English.
    - passes: every opening of one of your laps, with the frame in which the drone goes through it, in the order of course.json. The first one is the pass at one of your marks (at most 0.3 s beside it), the last one comes before the next mark. An opening that is flown twice in a lap is listed twice.
    - skip: numbers of your marked laps (1 is the first between your marks, not the first one flown) that do not count, for example with a missed opening
    - If the flight as a whole does not count, leave out marks, skip, passes and the four checks and give "no" instead: "gate" (an opening was missed in too many laps), "cut" (cut or not at real speed), "pilot" (a person flew), "size" (the course has the wrong size) or "unclear" (the passes cannot be seen well enough). Say why in notes.
+     "unclear" is about the video, not about you: a careful person could not tell either. If you are stuck or run out of time, send nothing and tell me how far you came.
+     Any "no" needs my yes first. Show me what you found, with the frames that show it, and wait. When I agree, add "agreed": true to measurement.json and send it. Never add it on your own.
 
 7. Go back to the folder of the program. Check it, then send it:
    node measure-flight.mjs send --flight "${b.flight}" --check
    node measure-flight.mjs send --flight "${b.flight}"
-   A measurement is sent once and cannot be changed. If you are not sure enough to stand by it, do not send it: show me what you have.
+   You can send a measurement only once. If you are not sure enough to stand by it, do not send it: show me what you have.
 
 8. Tell me in a few lines what you measured, how, and what I should look at myself.
 `;

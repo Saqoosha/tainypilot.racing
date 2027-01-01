@@ -6,7 +6,7 @@ import { BadLog, readLog, type Log } from "../../src/lib/log";
 import { BadParts, readParts, type Parts } from "../../src/lib/drone";
 import { faceOf, REASON, createPost, isMember, reasons, rolesOf, say, tokenFor, updatePost, userOf } from "./discord";
 import { clearCookie, cookie, hmacOpen, hmacSeal, readCookie, type Session } from "./session";
-import { checkable, verdict, type Measured, type Times } from "./verdict";
+import { checkable, verdict, type Measured, type Times, type Verdict } from "./verdict";
 
 export interface Env {
   ASSETS: Fetcher; DB: D1Database; VIDEOS: R2Bucket;
@@ -51,6 +51,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS devices (hash TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, allowed INTEGER, user_id TEXT, user_name TEXT, entry TEXT)`,
   // Who has looked at the marks of another. From then on what they send counts as a check.
   `CREATE TABLE IF NOT EXISTS looked (entry TEXT NOT NULL, user_id TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (entry, user_id))`,
+  // Who has taken a measurement of theirs back. Once for each flight.
+  `CREATE TABLE IF NOT EXISTS taken (entry TEXT NOT NULL, user_id TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (entry, user_id))`,
   // Measurements that were made by an AI.
   `CREATE TABLE IF NOT EXISTS reports (entry TEXT NOT NULL, user_id TEXT NOT NULL, ai TEXT NOT NULL, method TEXT NOT NULL, notes TEXT NOT NULL, PRIMARY KEY (entry, user_id))`,
   // Entries made by an agent: what it was not sure about, and the flight data (lib/log.ts) as JSON.
@@ -99,6 +101,7 @@ export async function api(request: Request, env: Env): Promise<Response> {
     if (at.length === 2 && method === "GET") return await one(env, me, e);
     if (at.length === 4 && at[2] === "video" && (method === "GET" || method === "HEAD")) return await video(request, env, e, at[3]);
     if (at.length === 3 && at[2] === "measure" && method === "POST") return await measure(request, env, me, e);
+    if (at.length === 3 && at[2] === "measure" && method === "DELETE") return await takeBack(env, me, e);
     if (at.length === 3 && at[2] === "marks" && method === "POST") return await marksOf(env, me, e);
     if (at.length === 3 && at[2] === "decide" && method === "POST") return await decide(request, env, me, e);
     if (e.user_id !== me.id) throw new Stop(403, "not-yours");
@@ -430,6 +433,8 @@ async function measure(request: Request, env: Env, me: Session, e: Entry, byAi =
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null, m = read(b), said = { ai: "", method: "", notes: "" }; let seen = "";
   if (byAi) {
     if (!m.no && b!.size !== true) throw new Stop(400, "checks");
+    // An AI that had only run out of ideas once sent "unclear" on its own, and that counted against the flight.
+    if (m.no && b!.agreed !== true) throw new Stop(400, "agreed", "A \"no\" needs your human's yes first. Show them what you found. Then fetch measure-flight.mjs and the instructions again: they say how to send it.");
     if (!m.no) { // one lap opening by opening: an AI once took two laps for one and was sure of it
       const p = (Array.isArray(b!.passes) ? b!.passes : []).map((x): Pass => ({ o: String(x?.[0]), t: Number(x?.[1]) })), order = (await courseOf(env, e.course))!.public.order as string[];
       if (!p.length) throw new Stop(400, "passes", "passes: every opening of one lap is needed now. Fetch measure-flight.mjs and the instructions again.");
@@ -444,12 +449,28 @@ async function measure(request: Request, env: Env, me: Session, e: Entry, byAi =
   const put = await env.DB.prepare(`INSERT INTO measurements (entry, user_id, user_name, marks, times, no, step, created) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM entries WHERE id = ? AND status IN ${SQL_OPEN}) ON CONFLICT DO NOTHING`)
     .bind(e.id, me.id, me.name, JSON.stringify(m.marks), JSON.stringify(m.times), m.no, m.step, Date.now(), e.id).run();
   if (!put.meta.changes) throw new Stop(409, "again");
-  const rows = await measuredOf(env, e.id), v = verdict(rows.map(judged), await bestOf(env, e)), mineNow = rows.find((r) => r.user_id === me.id);
-  const count = `<@${me.id}>${byAi ? ", with an AI," : ""} ${mineNow?.checked ? "checked the marks of" : "measured"} this flight (${rows.length} of ${v.state === "open" ? v.need : rows.length}).`;
+  return await weigh(env, e, (rows, v) => `<@${me.id}>${byAi ? ", with an AI," : ""} ${rows.find((r) => r.user_id === me.id)?.checked ? "checked the marks of" : "measured"} this flight (${rows.length} of ${v.state === "open" ? v.need : rows.length}).`);
+}
+/**
+ * Somebody takes their own measurement back, because their AI was not done or it was the wrong button. Only while the flight is open, when they have seen no numbers,
+ * and once for each flight, so that nobody can try until it fits. The thread says so. Who has looked at the marks of another stays one who checks.
+ */
+async function takeBack(env: Env, me: Session, e: Entry) {
+  const now = Date.now(), own = (t: string) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ? AND user_id = ? AND EXISTS (SELECT 1 FROM taken WHERE entry = ? AND user_id = ? AND created = ?)`).bind(e.id, me.id, e.id, me.id, now);
+  const [done] = await env.DB.batch([
+    env.DB.prepare(`INSERT INTO taken (entry, user_id, created) SELECT entry, user_id, ? FROM measurements WHERE entry = ? AND user_id = ? AND EXISTS (SELECT 1 FROM entries WHERE id = ? AND status IN ${SQL_OPEN}) ON CONFLICT DO NOTHING`).bind(now, e.id, me.id, e.id),
+    own("measurements"), own("reports"), own("devices"), // the program that sent it must not send again without a new yes
+  ]);
+  if (!done.meta.changes) throw new Stop(409, !OPEN.includes((await entryOf(env, e.id))!.status) ? "closed" : (await measuredOf(env, e.id)).some((x) => x.user_id === me.id) ? "once" : "none");
+  return await weigh(env, e, (rows, v) => `<@${me.id}> took their measurement back (${rows.length} of ${v.state === "open" ? v.need : rows.length}).`);
+}
+/** What the measurements say now: writes it down, and tells it after `line`, which says what has just happened. */
+async function weigh(env: Env, e: Entry, line: (rows: MeasuredRow[], v: Verdict) => string) {
+  const rows = await measuredOf(env, e.id), v = verdict(rows.map(judged), await bestOf(env, e)), count = line(rows, v);
   if (v.state === "open") {
     // Not said here that they differ or that it is fast: the next one should not know.
     await env.DB.batch([
-      env.DB.prepare(`UPDATE entries SET status = 'measuring', need = ?, changed = changed + 1 WHERE id = ? AND status IN ${SQL_OPEN}`).bind(v.need, e.id),
+      env.DB.prepare(`UPDATE entries SET status = ?, need = ?, changed = changed + 1 WHERE id = ? AND status IN ${SQL_OPEN}`).bind(rows.length ? "measuring" : "waiting", v.need, e.id),
       env.DB.prepare("INSERT INTO outbox (entry, text) VALUES (?, ?)").bind(e.id, count),
     ]);
   } else {
@@ -510,10 +531,11 @@ async function toMeasure(env: Env, me: Session) {
 async function one(env: Env, me: Session, e: Entry) {
   const m = await measuredOf(env, e.id), owner = me.id === env.DISCORD_OWNER_ID, mine = e.user_id === me.id, measured = m.some((x) => x.user_id === me.id);
   // Until the flight is settled nobody sees numbers, also not the organiser, who may want to measure it too.
+  const back = OPEN.includes(e.status) && measured && !(await env.DB.prepare("SELECT 1 FROM taken WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first());
   const open = OPEN.includes(e.status), rows = m.map((x) => ({ user: x.user_id, name: x.user_name, by_ai: !!x.ai, checked: !!x.checked, ...(open || (e.status === "check" && !owner) ? {} : { times: JSON.parse(x.times), no: x.no, ai: x.ai, method: x.method, notes: x.notes }) }));
   // Discord may be down. Then the page lets people try, and the check at sending decides.
   const may = open && !mine && !measured && (await mayMeasure(env, me).catch((x) => (console.error(x), true)));
-  return json({ id: e.id, course: e.course_name, course_id: e.course, builder: e.builder, drone: e.drone, flown: e.flown, status: e.status, need: e.need, mine, measured, owner, may, looked: !!(await env.DB.prepare("SELECT 1 FROM looked WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first()), check: may && checkable(m.map(judged), await bestOf(env, e)), rows, times: timesOf(e), reason: e.reason });
+  return json({ id: e.id, course: e.course_name, course_id: e.course, builder: e.builder, drone: e.drone, flown: e.flown, status: e.status, need: e.need, mine, measured, back, owner, may, looked: !!(await env.DB.prepare("SELECT 1 FROM looked WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first()), check: may && checkable(m.map(judged), await bestOf(env, e)), rows, times: timesOf(e), reason: e.reason });
 }
 
 /** A verified flight as everybody may see it: no Discord ids, no names of the people who measured. */
@@ -582,7 +604,7 @@ async function withdraw(env: Env, e: Entry) {
   if (SHOWN.includes(e.status)) {
     await wipe(env, e);
     await env.DB.batch([
-      ...["files", "extras", "parts", "measurements", "reports", "looked", "outbox"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)),
+      ...["files", "extras", "parts", "measurements", "reports", "looked", "taken", "outbox"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)),
       env.DB.prepare("UPDATE entries SET status = 'withdrawn', changed = changed + 1 WHERE id = ?").bind(e.id),
     ]);
   }

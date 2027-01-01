@@ -93,6 +93,10 @@ try {
   const b = await flight(); await bob(`entries/${b.id}/measure`, "POST", laps(7.9)); d = await discord(); ok("record: three are needed", say(d, b.thread).at(-1).includes("(1 of 3)"));
   await cyd(`entries/${b.id}/measure`, "POST", laps(10.4)); await dan(`entries/${b.id}/measure`, "POST", laps(7.9 + F)); d = await discord(); ok("record: the middle one", say(d, b.thread).at(-1).startsWith("**Verified: 7.917 s**"), say(d, b.thread).at(-1));
 
+  // 2b. Two that differ: three are needed. One takes theirs back, then two are enough again. Nothing can be taken back once it is settled.
+  { const k = await flight(dan); await bob(`entries/${k.id}/measure`, "POST", laps(9)); await cyd(`entries/${k.id}/measure`, "POST", laps(9.5)); ok("back: three needed", (await cyd("entries/" + k.id)).b.need === 3); const x = await cyd(`entries/${k.id}/measure`, "DELETE"); d = await discord(); ok("back: two again, the thread says so", x.s === 200 && x.b.status === "measuring" && (await cyd("entries/" + k.id)).b.need === 2 && say(d, k.thread).at(-1) === `<@1004${run}> took their measurement back (1 of 2).`, say(d, k.thread).at(-1)); ok("back: the first message too", first(d, k.thread)[0] === "**Status: Measured by 1 of 2**" && first(d, k.thread)[1] === `Measured by: <@1002${run}>`, first(d, k.thread).slice(0, 2).join());
+    ok("back: then it settles", (await cyd(`entries/${k.id}/measure`, "POST", laps(9))).b.status === "verified"); ok("back: not any more", (await bob(`entries/${k.id}/measure`, "DELETE")).b.error === "closed" && (await bob("entries/" + k.id)).b.rows.length === 2); }
+
   // 3. Three that differ: the organiser takes one, later takes the flight off.
   const c = await flight(); for (const [w, s] of [[bob, 9], [cyd, 9.3], [dan, 9.9]]) await w(`entries/${c.id}/measure`, "POST", laps(s)); d = await discord();
   ok("check: organiser pinged", say(d, c.thread).at(-1).includes("<@9001> looks at it") && d.said.at(-1).allowed_mentions.users.join() === "9001" && !/9\.\d\d\d/.test(say(d, c.thread).at(-1)), say(d, c.thread).at(-1));
