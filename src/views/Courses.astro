@@ -10,7 +10,7 @@ const { lang } = Astro.props, L = pick(lang), alone = courses.every(onlyUs);
 const steps: [string, string, string][] = [
   ["red", L("Build your AI", "AI を作る"), L("Build your own AI controller: a program that flies the drone without a person. Any drone and any method will do. tAInyPilot is not handed out.", "ドローンを操縦する AI を自分で作ります。人の代わりに機体を飛ばすプログラムです。機体も作り方も自由です。tAInyPilot は配布していません。")],
   ["yellow", L("Build the course", "コースを作る"), L("Pick a course and build it at home. Its page says what you need and in which order to fly the openings.", "コースを選んで、家に作ります。必要なものと通過の順番は、コースのページにあります。")],
-  ["cyan", L("Fly", "飛ばす"), L("Let your AI fly the course. Nobody touches the sticks during the timed laps.", "作った AI にコースを飛ばせます。計測中のラップでは、誰もスティックに触りません。")],
+  ["cyan", L("Fly", "飛ばす"), L("Let your AI fly the course. Nobody touches the sticks during the timed laps.", "作った AI がコースを飛びます。計測中のラップでは、誰もスティックに触りません。")],
   ["green", L("Send", "送る"), L(`<a href="${path(lang, "/time-attack/submit/")}">Send the two videos</a>: the drone's own picture and a view from outside. You need a login from our <a href="${LINKS.discord}">Discord server</a>. Other members measure the laps. When they agree, the time goes on the board and the videos become public.`, `機体のカメラ映像と、外から撮った映像の<a href="${path(lang, "/time-attack/submit/")}">2本を送ります</a>。<a href="${LINKS.discord}">Discord サーバー</a>のアカウントでログインします。ほかのメンバーがラップを測り、結果が一致すると、タイムが一覧に載り、動画が公開されます。`)],
 ];
 ---

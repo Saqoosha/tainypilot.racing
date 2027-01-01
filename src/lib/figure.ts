@@ -91,7 +91,8 @@ export function scene(r: Ready, v: View, size: number, o: { at?: number; lit?: s
   for (const [a, b] of r.pipes) seg(a, b, Math.max(1, Math.round(Math.hypot(...sub(a, b)) / 0.045)), 9, PIPE, 3);
   for (const p of r.joints) { const q = P(p); shapes.push({ k: "ball", x: q[0], y: q[1], r: 9.5 * u * q[3], c: JOINT, d: q[2] + 0.03 }); }
   const at = r.track ? 0 : o.at ?? N;
-  for (let i = 0; i < N; i++) { const done = i < at; seg(line[i], line[(i + 1) % N], 1, done ? 5 : 2.5, o.at === undefined && !r.track ? INK : done ? RED : PALE, done ? 4 : 2, done ? 0.004 : 0); }
+  // A lap may fly the same curve twice. What is still to come then lies behind what was flown, or it shines through in places.
+  for (let i = 0; i < N; i++) { const done = i < at; seg(line[i], line[(i + 1) % N], 1, done ? 5 : 2.5, o.at === undefined && !r.track ? INK : done ? RED : PALE, done ? 4 : 2, done ? 0.004 : o.at === undefined && !r.track ? 0 : -0.05); }
   r.track?.forEach((p, i, t) => { if (i) seg(t[i - 1], p, 1, 3.5, RED, 2, 0.004); });
   if (r.track && o.drone !== undefined) { const q = P(r.track[o.drone]); shapes.push({ k: "ball", x: q[0], y: q[1], r: 11 * u * q[3], c: INK, d: q[2] + 0.05 }); }
   // Arrows for the direction, one between each two passes. While a lap is played, the drone itself shows it.
@@ -100,7 +101,7 @@ export function scene(r: Ready, v: View, size: number, o: { at?: number; lit?: s
     const n = unit(cross(t, eye)), L = 0.042 * m, tip: V = [w[0] + t[0] * L, w[1] + t[1] * L, w[2] + t[2] * L], tail: V = [w[0] - t[0] * L, w[1] - t[1] * L, w[2] - t[2] * L], B = L * 0.8;
     shapes.push({ k: "poly", p: [tip, [tail[0] + n[0] * B, tail[1] + n[1] * B, tail[2] + n[2] * B] as V, [tail[0] - n[0] * B, tail[1] - n[1] * B, tail[2] - n[2] * B] as V].map(P), c, o: 1, d: P(w)[2] + 0.02 });
   };
-  if (!r.track) r.passes.forEach((p, i) => { const q = r.passes[i + 1] ?? N, m = (p + q) / 2; if (r.len[q] - r.len[p] < 0.8) return; if (o.at === undefined) arrow(m, RED, 1); else if (m > at) arrow(m, PALE, 0.8); });
+  if (!r.track) r.passes.forEach((p, i) => { const q = r.passes[i + 1] ?? N, m = (p + q) / 2; if (r.len[q] - r.len[p] < 0.8) return; if (o.at === undefined) arrow(m, RED, 1); else if (m > at && !line.slice(0, Math.floor(at)).some((w) => Math.hypot(...sub(w, line[Math.floor(m) % N])) < 0.06)) arrow(m, PALE, 0.8); });
   if (o.at !== undefined) arrow(Math.min(at, N - 0.01), INK, 1.35);
   shapes.sort((a, b) => a.d - b.d);
   const labels = geo.openings.map((op) => {
