@@ -43,6 +43,7 @@ const steps: [string, string, string][] = [
     </Panel>
     <Panel n={3} id="beta" title={L("This is a beta", "これはベータ版です")} sub={L("ベータ", "BETA")} class="w5">
       <p>{L("The whole way works: send a flight, let others measure it, see it on the board. But few people have used it so far, and something may break.", "フライトを送る、ほかの人が測る、一覧に載る、という流れは動いています。ただ、使った人がまだ少ないので、不具合が出るかもしれません。")}</p>
+      <p>{L("If something breaks and we have to fix it, videos and times that were sent may be deleted. Please keep your own copy.", "不具合を直すために、送っていただいた動画やタイムを消すことがあります。元のファイルは、手元に残しておいてください。")}</p>
       <p>{L("The rules are a draft and may change. If a change touches your flight, we tell you in its Discord post.", "ルールは下書きで、変わることがあります。あなたのフライトに影響する場合は、そのフライトの Discord の投稿でお知らせします。")}</p>
       <p set:html={L(`Tell us in #general what is unclear or broken. <a href="${path(lang, "/time-attack/videos/")}">What happens to your videos</a>`, `わかりにくい点や不具合は、#general で教えてください。<a href="${path(lang, "/time-attack/videos/")}">動画と個人情報の扱い</a>`)} />
     </Panel>
