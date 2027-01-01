@@ -10,8 +10,9 @@ interface Props { lang: Lang }
 const { lang } = Astro.props, L = pick(lang), used = [...new Map(sets.flatMap((s) => s.openings).map((o) => [o.id, o])).values()];
 const how: [string, string, string][] = [
   ["yellow", L("Open", "開く"), L("Pick a flight from the list, or open a recording of your own. Your own file stays on your computer.", "一覧からフライトを選ぶか、自分の録画ファイルを開きます。自分のファイルは、お使いの PC の外に出ません。")],
-  ["cyan", L("Mark", "印を付ける"), L("Go to the pass that starts a lap. Choose a frame that you can find again in every lap, for example the one in which a post of the opening reaches the edge of the picture, and press M. Then “Find the other laps” looks for the same view in the other laps. Where it is not sure, stop at the frame that looks the same and mark it yourself. The last lap needs a mark at its end too.", "ラップが始まる通過を探します。どの周でも見つけられるコマ、たとえば開口の柱が画面の端に来たコマを選び、M を押します。次に「ほかの周を探す」を押すと、同じ見え方の通過を自動で探します。自信のない所だけ、同じ見え方のコマで止めて、自分で印を付けます。最後のラップの終わりにも印が必要です。")],
-  ["green", L("Check", "確かめる"), L("Compare the pictures of the marks. They should all show the same place. Then read the times.", "印を付けたコマの画像を見比べます。どれも同じ場所に見えれば大丈夫です。あとはタイムを読むだけです。")],
+  ["cyan", L("Mark one pass", "1か所だけ印を付ける"), L("Go to the second time a lap starts. Stop at a frame that is easy to find again, for example when a post of the opening reaches the edge of the picture. Press M.", "2周目が始まる通過まで進めます。開口の柱が画面の端に来たときなど、あとでも見つけやすいコマで止めて、M を押します。")],
+  ["green", L("Find the other laps", "ほかの周を探す"), L("Press the button with this name. It marks the same view in the other laps, so you need not mark them all by hand. Where it is not sure, it shows the place: look, and mark it yourself. Mark all laps up to the last one and its end. The fastest three in a row are picked by themselves.", "同じ名前のボタンを押します。ほかの周の同じ見え方のコマに、自動で印が付きます。全部を手で付ける必要はありません。自信のない所は場所だけ出るので、見て自分で印を付けます。印は、最後の周の終わりまで全部付けます。いちばん速い連続3ラップは、自動で選ばれます。")],
+  ["red", L("Check", "確かめる"), L("Compare the pictures of the marks: they should all show the same place. Then see whether any opening was missed. You need not know the course: play slowly and press G at every opening.", "印の画像を見比べます。どれも同じ場所に見えれば大丈夫です。次に、抜けた開口がないかを見ます。コースを覚えていなくても、ゆっくり再生しながら、開口を通るたびに G を押すだけで確かめられます。")],
 ];
 const NO = {
   gate: L("an opening was missed", "通過が抜けている"), cut: L("the recording is cut or not at real speed", "編集されているか、等速ではない"),
