@@ -1,10 +1,10 @@
 ---
 import Author from "./Author.astro";
 import { HOME, prepare, scene, toSvg } from "../lib/figure";
-import { entrants, geometry, isNew, letters, setOf, type Course } from "../lib/courses";
+import { geometry, isNew, letters, setOf, type Course } from "../lib/courses";
 import { path, pick, type Lang } from "../i18n/lang";
 interface Props { lang: Lang; course: Course }
-const { lang, course: c } = Astro.props, L = pick(lang), set = setOf(c), n = entrants(c);
+const { lang, course: c } = Astro.props, L = pick(lang), set = setOf(c);
 const still = toSvg(scene(prepare(geometry(lang, set, c)), HOME, 600), 600);
 ---
 <article class="panel card" id={c.id}>
@@ -15,7 +15,7 @@ const still = toSvg(scene(prepare(geometry(lang, set, c)), HOME, 600), 600);
     <p>{c.summary[lang]}</p>
     <Author lang={lang} course={c} />
     <p><span class="l">{L("You need", "必要なもの")}</span> <a href={path(lang, set.page)}>{set.name[lang]}</a></p>
-    <p><span class="l">{L("On the board", "参加者")}</span> <span data-entrants={c.id} data-keys={JSON.stringify([...new Set(c.results.map((r) => r.builder))])} data-one={L("{n} entrant", "{n}組")} data-many={L("{n} entrants", "{n}組")}>{L(`${n} ${n === 1 ? "entrant" : "entrants"}`, `${n}組`)}</span></p>
+    <p><span class="l">{L("On the board", "参加者")}</span> <span data-entrants={c.id} data-one={L("{n} entrant", "{n}組")} data-many={L("{n} entrants", "{n}組")}></span></p>
   </div>
 </article>
 

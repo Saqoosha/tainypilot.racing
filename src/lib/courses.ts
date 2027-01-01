@@ -1,13 +1,12 @@
-// Reads every file in src/data/courses and src/data/obstacles, checks it, and works out the boards. A mistake in the data stops the build.
+// Reads every file in src/data/courses and src/data/obstacles, and checks it. A mistake in the data stops the build.
 import type { Lang } from "../i18n/lang";
 import { outline, type Geometry, type Opening, type Thing, type V } from "./figure";
 export type Two = { en: string; ja: string };
-export interface Result { builder: string; drone: string; date: string; times: Record<string, string>; video?: ({ url: string } & Two) | null; timing: "video" | "estimate"; computer: Two; sensors: Two; knows: Two }
 export interface Obstacles { id: string; name: Two; page: string; needs: Two[]; rule: Two; floor: number; objects: Thing[]; openings: (Omit<Opening, "name" | "used"> & { name: Two })[] }
 export interface Course {
   id: string; name: string; added: string; obstacles: string; summary: Two;
   author: { name: string; url: string; video?: string; time?: string; note?: Two };
-  results: Result[]; order: { opening: string; at: number; text: Two }[]; path: V[];
+  order: { opening: string; at: number; text: Two }[]; path: V[];
   video?: { files: string; date: string; laps: number; total?: string; text?: Two } | { youtube: string; start: number; poster: string; label: Two; text: Two };
 }
 /** The boards of every course: laps in a row. The first one is the main board. */
@@ -36,20 +35,7 @@ for (const c of courses) {
     p.forEach((g, k) => { const h = p[(k + 1) % p.length]; if (g[y] > q[y] !== h[y] > q[y] && q[x] < ((h[x] - g[x]) * (q[y] - g[y])) / (h[y] - g[y]) + g[x]) inside = !inside; });
     if (!inside) stop(`pass ${i + 1}: the path misses ${s.opening}`);
   });
-  for (const r of c.results) {
-    if (!/^\d{4}-\d\d-\d\d$/.test(r.date)) stop(`${r.builder}: the date must be like 2026-12-26`);
-    for (const [k, t] of Object.entries(r.times)) if (!BOARDS.includes(k) || !/^\d+\.\d+$/.test(t)) stop(`${r.builder}: bad time "${k}": "${t}"`);
-  }
 }
-/** One board: the best row of each entrant, fastest first. */
-export function board(c: Course, laps: string): (Result & { time: string })[] {
-  const best = new Map<string, Result & { time: string }>();
-  for (const r of c.results) { const time = r.times[laps]; if (time && !(+best.get(r.builder)?.time! <= +time)) best.set(r.builder, { ...r, time }); }
-  return [...best.values()].sort((a, b) => +a.time - +b.time);
-}
-export const entrants = (c: Course) => new Set(c.results.map((r) => r.builder)).size;
-/** True as long as only the maker of this site has a time. */
-export const onlyUs = (c: Course) => c.results.every((r) => r.builder === "Saqoosha");
 export const letters = (c: Course) => c.order.map((s) => s.opening);
 export function geometry(lang: Lang, set: Obstacles, c?: Course): Geometry {
   const used = new Set(c ? letters(c) : set.openings.map((o) => o.id));

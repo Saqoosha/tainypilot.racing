@@ -1,18 +1,5 @@
 { "id": "cube-2", "name": "CUBE 2", "added": "2026-12-26", "obstacles": "cube61", "author": { "name": "@ailotfpv", "url": "https://www.instagram.com/ailotfpv/", "video": "https://www.instagram.com/reel/DhT9FUbPode/", "time": "1.89", "note": { "en": "We do not know the size of that cube, so this time is not on the board.", "ja": "キューブの大きさがわからないので、一覧には載せていません。" } },
   "summary": { "en": "The four sides plus a dive through the top, and once over the whole cube.", "ja": "4つの側面に、上からのダイブが加わります。キューブ全体を飛び越えるところも1回あります。" },
-  "results": [
-    {
-      "builder": "Saqoosha",
-      "drone": "BETAFPV Air65 Champion",
-      "date": "2026-12-26",
-      "times": { "1": "1.68", "3": "5.09", "10": "17.13" },
-      "video": null,
-      "timing": "estimate",
-      "computer": { "en": "On the ground: laptop, MacBook Pro M1 Max", "ja": "地上のノート PC(MacBook Pro M1 Max)" },
-      "sensors": { "en": "The drone's FPV camera. The flight controller uses its own gyro.", "ja": "機体の FPV カメラ。FC は自分のジャイロを使います。" },
-      "knows": { "en": "A map of the room and the place of the cube", "ja": "部屋の地図とキューブの位置" }
-    }
-  ],
   "video": {
     "files": "/media/courses/cube-2",
     "date": "2026-12-26",

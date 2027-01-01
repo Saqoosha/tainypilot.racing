@@ -1,6 +1,6 @@
 // /api: Discord login, upload of the two videos of a flight into R2, measurements, and one forum post for each flight.
 import { bestRow, type Mark } from "../../src/lib/laps";
-import { ranking, type Own, type Verified } from "../../src/lib/ranking";
+import { ranking, type Verified } from "../../src/lib/ranking";
 import { BadLog, readLog, type Log } from "../../src/lib/log";
 import { BadParts, readParts, type Parts } from "../../src/lib/drone";
 import { faceOf, REASON, createPost, isMember, reasons, rolesOf, say, tokenFor, updatePost, userOf } from "./discord";
@@ -228,8 +228,8 @@ async function callback(request: Request, url: URL, env: Env) {
 
 // ---- entries
 
-interface Listed { id: string; name: string; best: number | null; public: Record<string, unknown>; own: Own[] }
-/** Name of a course and the best three laps on its board, or undefined. */
+interface Listed { id: string; name: string; public: Record<string, unknown> }
+/** A course, or undefined. */
 const courseOf = async (env: Env, id: unknown) => (await listed(env)).find((c) => c.id === id);
 async function listed(env: Env) {
   const r = await env.ASSETS.fetch(new Request(new URL("/time-attack/courses.json", env.SITE_URL)));
@@ -250,7 +250,7 @@ async function data(env: Env, what: string, id?: string) {
     if (!r.ok) throw new Error(`${one.id}.json: ${r.status}`);
     return give(full(await r.json()), 300);
   }
-  const flights = await verified(env), of = (c: Listed) => ({ id: c.id, name: c.name, page: new URL(`/time-attack/${c.id}/`, site).href, boards: ranking(c.own, flights.filter((f) => f.course === c.id), site) });
+  const flights = await verified(env), of = (c: Listed) => ({ id: c.id, name: c.name, page: new URL(`/time-attack/${c.id}/`, site).href, boards: ranking(flights.filter((f) => f.course === c.id), site) });
   return give({ main_board: "three_laps", ...(one ? { course: of(one) } : { courses: all.map(of) }) }, 60);
 }
 
@@ -444,7 +444,7 @@ async function measure(request: Request, env: Env, me: Session, e: Entry, byAi =
 /** The fastest three laps on the board of this course, without this entry. */
 async function bestOf(env: Env, e: Entry) {
   const r = await env.DB.prepare("SELECT final FROM entries WHERE course = ? AND status = 'verified' AND id != ?").bind(e.course, e.id).all<{ final: string }>();
-  const all = [(await courseOf(env, e.course))?.best ?? null, ...r.results.map((x) => (JSON.parse(x.final) as Times)["3"] ?? null)].filter((x) => x !== null);
+  const all = r.results.map((x) => (JSON.parse(x.final) as Times)["3"] ?? null).filter((x) => x !== null);
   return all.length ? Math.min(...all) : null;
 }
 
@@ -495,14 +495,18 @@ const shown = (e: Entry & { people: number; with_ai: number; parts: string | nul
 const VERIFIED = "SELECT *, (SELECT count(*) FROM measurements m WHERE m.entry = entries.id AND m.no IS NULL) AS people, (SELECT count(*) FROM measurements m JOIN reports r ON r.entry = m.entry AND r.user_id = m.user_id WHERE m.entry = entries.id AND m.no IS NULL) AS with_ai, (SELECT data FROM parts p WHERE p.entry = entries.id) AS parts FROM entries WHERE status = 'verified'";
 /**
  * All verified flights. `key` says which of them belong together: it follows the Discord account, not the name somebody typed,
- * so nobody can push another entrant's row away by taking that name. The organiser's key is the one of our own times on the built boards.
+ * so nobody can push another entrant's row away by taking that name.
  */
 async function verified(env: Env): Promise<(ReturnType<typeof shown> & Verified)[]> {
   await database(env);
   const r = await env.DB.prepare(`${VERIFIED} ORDER BY created LIMIT 1000`).all<Entry & { people: number; with_ai: number; parts: string | null }>(), users = [...new Set(r.results.map((e) => e.user_id))];
-  return r.results.map((e) => ({ ...shown(e), key: e.user_id === env.DISCORD_OWNER_ID ? "Saqoosha" : `#${users.indexOf(e.user_id)}` }));
+  return r.results.map((e) => ({ ...shown(e), key: `#${users.indexOf(e.user_id)}` }));
 }
-const board = async (env: Env) => json({ flights: await verified(env) });
+/** For the pages. `waiting`: how many flights of a course nobody has settled yet. */
+const board = async (env: Env) => {
+  const flights = await verified(env), w = await env.DB.prepare(`SELECT course, count(*) AS n FROM entries WHERE status IN ('waiting', 'measuring', 'check') GROUP BY course`).all<{ course: string; n: number }>();
+  return json({ flights, waiting: Object.fromEntries(w.results.map((x) => [x.course, x.n])) });
+};
 async function open(request: Request, env: Env, at: string[]) {
   await database(env);
   const e = await env.DB.prepare(`${VERIFIED} AND id = ?`).bind(at[1] ?? "").first<Entry & { people: number; with_ai: number; parts: string | null }>();

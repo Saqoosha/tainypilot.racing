@@ -48,7 +48,7 @@ One file in `src/data/courses/`. The file name does not matter, `id` is the addr
 - `order`: one object for each opening, in flying order: its letter, `at` (the index of the path point that lies in the opening) and one sentence.
 - `video`: `files` (the start of the names in `public/media/courses/`), `date`, `laps`, and if wanted `total` and `text`, or a YouTube film, or leave it out.
 
-`results` holds our own times only. Everybody else's come from measured flights, through the site.
+Times are not in these files. A board only shows flights that came through the site and that others have measured, ours too.
 
 ## Add an obstacle set
 

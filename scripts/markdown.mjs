@@ -9,9 +9,8 @@ td.addRule("full address", { filter: (n) => n.nodeName === "A" && n.getAttribute
 td.addRule("video", { filter: ["video"], replacement: (_, n) => { const s = n.getAttribute("src") ?? n.querySelector("source")?.getAttribute("src"); return s ? `[Video: ${n.getAttribute("aria-label") ?? "flight"}](${new URL(s, site).href})\n` : ""; } });
 td.addRule("no pictures", { filter: "img", replacement: (_, n) => (n.getAttribute("alt") ? `(Picture: ${n.getAttribute("alt")})` : "") });
 td.addRule("pairs", { filter: "dt", replacement: (t) => `\n- **${t.trim()}**: ` }); td.addRule("pairs 2", { filter: "dd", replacement: (t) => t.trim().replace(/\s+/g, " ") });
-// One line for each row of a board, and no empty points (the keys of the figures, whose buttons are left out).
-const flat = (t) => t.replace(/\n\s*- \*\*/g, "; **").replace(/\s+/g, " ").trim();
-td.addRule("row", { filter: (n) => n.nodeName === "LI" && n.parentNode?.getAttribute?.("data-board"), replacement: (t) => `\n- Place ${flat(t)}\n` });
+// The boards are filled in the browser. No empty points (the keys of the figures, whose buttons are left out).
+td.addRule("row", { filter: (n) => n.nodeName === "LI" && n.parentNode?.getAttribute?.("data-board"), replacement: (_, n) => `\n- Not in this file, they change: ${site}/api/ranking/${n.parentNode.getAttribute("data-course")}\n` });
 td.addRule("empty", { filter: (n) => n.nodeName === "LI" && !n.textContent.replace(/\s/g, "") || (n.nodeName === "LI" && n.parentNode?.getAttribute?.("class")?.includes("legend")) || n.getAttribute?.("class")?.split(" ").includes("route"), replacement: () => "" });
 /** Labels that only the layout keeps apart get a space. */
 const apart = (h) => h.replace(/(<\/(?:a|b|span|small|strong|time)>)(?=<(?:a|b|span|small|strong|time)\b)/g, "$1 ").replace(/([^\s>])(<(?:small|span class="chip|b class="(?:lime|red)))/g, "$1 $2").replace(/(<\/(?:b|span)>)(?=[^\s<.,:;)!?、。])/g, "$1 ");
@@ -27,7 +26,7 @@ for (const { f, at } of pages) {
   const main = /<main[^>]*>([\s\S]*)<\/main>/.exec(html)[1], id = /^\/(?:ja\/)?time-attack\/(cube-[^/]+)\//.exec(at)?.[1];
   const live = { submit: "This page is a form. An agent does not fill it in: its person logs in here, copies the instructions and pastes them to the agent.", measure: "This page is a tool that runs in a browser.", flight: "This page shows one verified flight, ?id=ID. The same as JSON: " + site + "/api/public/ID" }[at.split("/").at(-2)];
   const body = td.turndown(apart(table(main))).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  const md = `---\ntitle: ${JSON.stringify(pick(/<title>([^<]*)<\/title>/))}\ndescription: ${JSON.stringify(pick(/<meta name="description" content="([^"]*)"/))}\nurl: ${site + at}\n---\n\n${live ? `> ${live}\n\n` : ""}${id ? `> This course as JSON: ${site}/api/courses/${id}. The ranking as it is now, with flights that came in after this page was built: ${site}/api/ranking/${id}\n\n` : ""}${body}\n`;
+  const md = `---\ntitle: ${JSON.stringify(pick(/<title>([^<]*)<\/title>/))}\ndescription: ${JSON.stringify(pick(/<meta name="description" content="([^"]*)"/))}\nurl: ${site + at}\n---\n\n${live ? `> ${live}\n\n` : ""}${id ? `> This course as JSON: ${site}/api/courses/${id}. The ranking as it is now: ${site}/api/ranking/${id}\n\n` : ""}${body}\n`;
   if (/undefined|\[object|<(?:div|span|svg|p|section)\b/.test(md)) throw new Error(`${at}index.md: ${/.{40}(?:undefined|\[object|<(?:div|span|svg|p|section)\b).{40}/s.exec(md)?.[0]}`);
   fs.writeFileSync(path.join(path.dirname(f), "index.md"), md); if (!at.startsWith("/ja/")) all.push(md);
 }

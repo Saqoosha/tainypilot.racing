@@ -1,18 +1,5 @@
 { "id": "cube-1", "name": "CUBE 1", "added": "2026-12-26", "obstacles": "cube61", "author": { "name": "@ailotfpv", "url": "https://www.instagram.com/ailotfpv/", "video": "https://www.instagram.com/reel/DhT9FUbPode/", "time": "0.99", "note": { "en": "We do not know the size of that cube, so this time is not on the board.", "ja": "キューブの大きさがわからないので、一覧には載せていません。" } },
   "summary": { "en": "One flat figure eight through the four sides. No loop, and the shortest lap of the four cube courses.", "ja": "4つの側面を1回ずつ通る、平らな8の字です。ループはありません。キューブの4コースの中で、ラップがいちばん短いコースです。" },
-  "results": [
-    {
-      "builder": "Saqoosha",
-      "drone": "BETAFPV Air65 Champion",
-      "date": "2026-12-26",
-      "times": { "1": "0.92", "3": "2.82", "10": "9.40" },
-      "video": null,
-      "timing": "estimate",
-      "computer": { "en": "On the ground: laptop, MacBook Pro M1 Max", "ja": "地上のノート PC(MacBook Pro M1 Max)" },
-      "sensors": { "en": "The drone's FPV camera. The flight controller uses its own gyro.", "ja": "機体の FPV カメラ。FC は自分のジャイロを使います。" },
-      "knows": { "en": "A map of the room and the place of the cube", "ja": "部屋の地図とキューブの位置" }
-    }
-  ],
   "video": {
     "files": "/media/courses/cube-1",
     "date": "2026-12-26",

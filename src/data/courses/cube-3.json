@@ -1,18 +1,5 @@
 { "id": "cube-3", "name": "CUBE 3", "added": "2026-12-26", "obstacles": "cube61", "author": { "name": "@ailotfpv", "url": "https://www.instagram.com/ailotfpv/", "video": "https://www.instagram.com/reel/DhT9FUbPode/", "time": "3.08", "note": { "en": "We do not know the size of that cube, so this time is not on the board.", "ja": "キューブの大きさがわからないので、一覧には載せていません。" } },
   "summary": { "en": "Ten openings in one lap. Twice up and out through the top, to the right and then to the left, and once over the whole cube.", "ja": "1ラップで開口を10回通ります。上へ抜けるのが右と左に1回ずつ、キューブ全体を飛び越えるのが1回です。" },
-  "results": [
-    {
-      "builder": "Saqoosha",
-      "drone": "BETAFPV Air65 Champion",
-      "date": "2026-12-26",
-      "times": { "1": "2.71", "3": "8.19", "10": "27.58" },
-      "video": null,
-      "timing": "estimate",
-      "computer": { "en": "On the ground: laptop, MacBook Pro M1 Max", "ja": "地上のノート PC(MacBook Pro M1 Max)" },
-      "sensors": { "en": "The drone's FPV camera. The flight controller uses its own gyro.", "ja": "機体の FPV カメラ。FC は自分のジャイロを使います。" },
-      "knows": { "en": "A map of the room and the place of the cube", "ja": "部屋の地図とキューブの位置" }
-    }
-  ],
   "video": {
     "files": "/media/courses/cube-3",
     "date": "2026-12-26",

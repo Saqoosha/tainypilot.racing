@@ -1,35 +1,11 @@
 { "id": "cube-0", "name": "CUBE 0", "added": "2026-12-19", "obstacles": "cube61", "author": { "name": "tito", "url": "https://x.com/ITS7171", "video": "https://x.com/ITS7171/status/2131369030443528305", "time": "2.99", "note": { "en": "His cube has a 50 cm edge, so this time is not on the board.", "ja": "辺が 50 cm のキューブなので、一覧には載せていません。" } },
   "summary": { "en": "Two power loops over the top bar of S, then a flat figure eight through the four sides, twice.", "ja": "S のトップバーを越えるパワーループを2回。そのあと、4つの側面を通る平らな8の字を2周します。" },
-  "results": [
-    {
-      "builder": "Saqoosha",
-      "drone": "BETAFPV Air65 Champion",
-      "date": "2026-12-20",
-      "times": { "1": "2.650", "3": "8.046" },
-      "video": null,
-      "timing": "estimate",
-      "computer": { "en": "On the ground: laptop, MacBook Pro M1 Max", "ja": "地上のノート PC(MacBook Pro M1 Max)" },
-      "sensors": { "en": "The drone's FPV camera. The flight controller uses its own gyro.", "ja": "機体の FPV カメラ。FC は自分のジャイロを使います。" },
-      "knows": { "en": "A map of the room and the place of the cube", "ja": "部屋の地図とキューブの位置" }
-    },
-    {
-      "builder": "Saqoosha",
-      "drone": "BETAFPV Air65 Champion",
-      "date": "2026-12-20",
-      "times": { "10": "27.10" },
-      "video": null,
-      "timing": "estimate",
-      "computer": { "en": "On the ground: laptop, MacBook Pro M1 Max", "ja": "地上のノート PC(MacBook Pro M1 Max)" },
-      "sensors": { "en": "The drone's FPV camera. The flight controller uses its own gyro.", "ja": "機体の FPV カメラ。FC は自分のジャイロを使います。" },
-      "knows": { "en": "A map of the room and the place of the cube", "ja": "部屋の地図とキューブの位置" }
-    }
-  ],
   "video": {
     "files": "/media/courses/cube-0",
     "date": "2026-12-19",
     "laps": 3,
     "total": "8.38",
-    "text": { "en": "This is a stock BETAFPV Air65. The faster times on the board are from other flights.", "ja": "機体は市販の BETAFPV Air65。一覧にあるもっと速いタイムは、別のフライトのものです。" }
+    "text": { "en": "This is a stock BETAFPV Air65.", "ja": "機体は市販の BETAFPV Air65。" }
   },
   "order": [
     { "opening": "S", "at": 0, "text": { "en": "The lap starts here. In through S.", "ja": "ラップのスタート。S から入ります。" } },

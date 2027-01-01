@@ -4,7 +4,7 @@ import Panel from "../components/Panel.astro";
 import Figure from "../components/Figure.astro";
 import Board from "../components/Board.astro";
 import Author from "../components/Author.astro";
-import { BOARDS, isNew, letters, onlyUs, setOf, type Course } from "../lib/courses";
+import { BOARDS, isNew, letters, setOf, type Course } from "../lib/courses";
 import { LINKS, path, pick, type Lang } from "../i18n/lang";
 interface Props { lang: Lang; course: Course }
 const { lang, course: c } = Astro.props, L = pick(lang), set = setOf(c), row = letters(c), a = c.author, join = path(lang, "/time-attack/submit/") + `?course=${c.id}`;
@@ -50,7 +50,7 @@ const rules: [string, string][] = [
     <Panel n={3} id="times" title={L("Everybody's times", "みんなのタイム")} sub={L("リザルト", "RESULTS")} class="w12" flush>
       <div class="boards">{BOARDS.map((b, i) => <section class="boardof"><h3>{head[b][0]}{i === 0 && <span class="chip">{L("Main board", "メイン")}</span>}<small>{head[b][2]}</small></h3><Board lang={lang} course={c} laps={b} /></section>)}</div>
       <div class="pad cols">
-        <p>{onlyUs(c) && <span data-alone={c.id}>{L("This board is open. So far it only has times that Saqoosha flew with tAInyPilot. ", "参加者を募集中です。今のところ、載っているのは、Saqoosha が tAInyPilot で出したタイムだけです。")}</span>}<a href={join}>{L("Send your flight", "フライトを送る")}</a></p>
+        <p>{L("This board is open. It only has times that others have measured from the video. ", "参加者を募集中です。載るのは、ほかの人が動画から測って確定したタイムだけです。")}<a href={join}>{L("Send your flight", "フライトを送る")}</a></p>
         {a.video && <p><b>{L("The author's own video:", "作者本人の動画:")}</b> <a href={a.video}>{L(`${a.name}, ${a.time} s a lap`, `${a.name}、1ラップ${a.time}秒`)}</a>{L(". We read this time from the video. ", "。タイムは、私たちが動画から読み取った値です。")}{a.note?.[lang]}</p>}
       </div>
     </Panel>

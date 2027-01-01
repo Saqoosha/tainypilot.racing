@@ -1,38 +1,17 @@
 ---
-// Everybody's times on one board. One row for each entrant. src/lib/live.ts adds the flights that people sent.
-import { board, type Course } from "../lib/courses";
-import { day, path, pick, type Lang } from "../i18n/lang";
+// Everybody's times on one board: measured flights only, one row for each entrant. src/lib/live.ts fills it.
+import type { Course } from "../lib/courses";
+import { path, pick, type Lang } from "../i18n/lang";
 interface Props { lang: Lang; course: Course; laps: string; short?: boolean }
-const { lang, course, laps, short } = Astro.props, L = pick(lang), rows = board(course, laps);
+const { lang, course, laps, short } = Astro.props, L = pick(lang);
 const T = {
+  none: L("No time yet.", "まだタイムがありません。"), waiting: L("No time yet. Flights that wait to be measured: {n}", "まだタイムがありません。測定待ちのフライト: {n}"),
   locale: lang === "ja" ? "ja-JP" : "en-GB", flight: path(lang, "/time-attack/flight/"), date: L("Date", "日付"), video: L("Video", "動画"), watch: L("Watch", "見る"), setup: L("Setup", "構成"),
   timed: L("Timed by", "計測方法"), measured: L("{n} people, frame by frame from the video", "{n}人が、動画を1コマ単位で測定"), measuredAi: L("{n} people, {a} of them with an AI, frame by frame from the video", "{n}人が、動画を1コマ単位で測定(うち{a}人は AI を使用)"), computer: L("Flight computed", "計算する場所"), sensors: L("Sensors", "センサー"), knows: L("Known before the flight", "事前に渡す情報"),
 };
-const FACES: Record<string, string> = { Saqoosha: "/media/people/saqoosha.png" }; // for our own times; flights that people sent get theirs from the Worker
-const timing = { video: L("Counted from the video", "動画のコマ数から"), estimate: L("The drone's own position estimate", "機体の推定位置から") };
 ---
 <ol class:list={["times", { short }]} data-board={laps} data-course={course.id} data-t={JSON.stringify(T)}>
-  {rows.map((e, i) => (
-    <li data-key={e.builder} data-time={e.time}>
-      <span class="place num">{i + 1}</span>
-      <p class="time"><b class="num">{e.time}</b><small>s</small></p>
-      <p class="who">{FACES[e.builder] && <img src={FACES[e.builder]} width="40" height="40" alt="" loading="lazy" />}<b>{e.builder}</b><span>{e.drone}</span></p>
-      <p><span class="l">{L("Date", "日付")}</span><time datetime={e.date}>{day(lang, e.date)}</time></p>
-      {(e.video || !short) && <p><span class="l">{L("Video", "動画")}</span>{e.video ? <a href={e.video.url.startsWith("#") ? path(lang, `/time-attack/${course.id}/${e.video.url}`) : e.video.url}>{e.video[lang]}</a> : L("Not yet", "まだありません")}</p>}
-      {!short && (
-        <details>
-          <summary>{L("Setup", "構成")}</summary>
-          <dl>
-            <div><dt>{L("Timed by", "計測方法")}</dt><dd>{timing[e.timing]}</dd></div>
-            <div><dt>{L("Flight computed", "計算する場所")}</dt><dd>{e.computer[lang]}</dd></div>
-            <div><dt>{L("Sensors", "センサー")}</dt><dd>{e.sensors[lang]}</dd></div>
-            <div><dt>{L("Known before the flight", "事前に渡す情報")}</dt><dd>{e.knows[lang]}</dd></div>
-          </dl>
-        </details>
-      )}
-    </li>
-  ))}
-  {!rows.length && <li class="none">{L("No time yet.", "まだタイムがありません。")}</li>}
+  <li class="none">{L("Loading…", "読み込み中…")}</li>
 </ol>
 
 <script>

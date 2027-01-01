@@ -23,6 +23,8 @@ const laps = (three, extra = {}) => ({ marks: [0, 1, 2, 3].map((k) => ({ t: 5 + 
 const say = (d, t) => d.said.filter((x) => x.thread === t).map((x) => x.content), tags = (d, t) => d.tagged.filter((x) => x.thread === t).at(-1)?.applied_tags.join(), first = (d, t) => d.edits.filter((x) => x.id === t).at(-1)?.content.split("\n") ?? [];
 const br = await p.launch({ executablePath: process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
 try {
+  // 0. Somebody is on the board already, with 8.046 s. The first time on a board needs three.
+  { const z = await flight(own); for (const w of [bob, cyd]) await w(`entries/${z.id}/measure`, "POST", laps(8.046)); ok("empty board: two are not enough, or it is faster already", ["measuring", "verified"].includes((await own("entries/" + z.id)).b.status)); await dan(`entries/${z.id}/measure`, "POST", laps(8.046)); ok("then it counts", (await own("entries/" + z.id)).b.status === "verified"); }
   // 1. Two people agree. Bob uses the page.
   const a = await flight(ada, V + "num_h264.mp4", V + "num_h264.mp4"), t = JSON.parse(fs.readFileSync(V + "num.json")), at = [10, 130, 255, 390, 420], three = t[390] - t[10];
   const pg = await br.newPage(); pg.on("pageerror", (e) => console.log("PAGEERR", e.message)); pg.on("dialog", (d) => d.accept()); await pg.setViewport({ width: 1440, height: 1100 });
