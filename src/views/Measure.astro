@@ -33,6 +33,10 @@ const T = {
   allowed: L("Allowed. Your AI goes on by itself. Its measurement is saved under your name, marked as made with an AI.", "許可しました。AI が続きを進めます。測定結果は、AI が測ったという印を付けて、あなたの名前で保存されます。"), refused: L("Not allowed. Nothing was sent.", "許可しませんでした。何も送られていません。"),
   passed: L("Passed {o}", "{o} を通過"), moveIt: L("Move mark {n} here", "印 {n} をここへ動かす"), goThere: L("Go to it", "この位置へ"), lapsMade: L("Lap marks set. Now look at each one: all pictures should show the same place. Go to a mark, step to the right frame, and press “Move mark”.", "ラップの印を付けました。1つずつ見て、どの画像も同じ場所か確かめてください。ずれていたら、その位置へ行って、正しいコマまで動かし、「印をここへ動かす」を押します。"),
   good: L("all in order", "順番どおり"), wrong: L("here {want} should come, pass {n}", "{n}番目は {want} のはず"), more: L("one pass too many, after pass {n}", "{n}番目のあとに、余分な通過"), none: L("nothing marked", "印なし"), at: L("Opening {o}, {s} s", "開口 {o}、{s} 秒"),
+  lookingBetween: L("Looking for laps between the marks: {p}%", "印の間に別の周がないか調べています: {p}%"), noneBetween: L("No other lap found between the marks.", "印の間に、別の周は見つかりませんでした。"),
+  between: L("Careful: between the marks the same view comes again. Probably two laps were taken for one, and the time is twice as long. Look at these places. If they are the same pass, mark them (M) too:", "注意: 印と印の間に、同じ見え方のコマがあります。2周を1周と数えていて、タイムが2倍になっている可能性があります。次の場所を見てください。同じ通過なら、そこにも印(M)を付けます。"),
+  notSearched: L("The search for laps between the marks did not work. Please look yourself: does the same view come again between two marks?", "印の間の周を自動で調べられませんでした。印と印の間に、同じ見え方のコマがもう一度出てこないか、自分で見てください。"),
+  checkedMarks: L("checked the marks", "印を確認"), markN: L("Mark {n}", "印 {n}"), loadingMarks: L("Loading the pictures…", "画像を読み込んでいます…"), sureCheck: L("If you go on, you see the marks of another. Then you can only check this flight, not measure it on your own. Go on?", "進むと、ほかの人が付けた印が見えます。このフライトは確認だけになり、自分で独立して測ることはできなくなります。進みますか。"),
   measureIt: L("Measure", "測る"), isMine: L("your own flight", "自分のフライト"), isDone: L("you have measured it", "測定済み"), noneOpen: L("No flight waits for a measurement right now.", "いま測定待ちのフライトはありません。"),
   no: NO, use: L("Use this time", "このタイムを使う"), pick: L("Please choose a reason.", "理由を選んでください。"),
   sureNo: L("Send that this flight does not count?", "このフライトは対象外、と送りますか。"), sureOff: L("Take this flight off?", "このフライトを取り下げますか。"),
@@ -43,6 +47,7 @@ const T = {
     discord: L("Discord does not answer, so your role could not be checked. Please send again in a minute.", "Discord が応答しないため、ロールを確認できませんでした。1分ほど待って、もう一度送ってください。"),
     role: L("You do not have the timer role on Discord.", "Discord のタイマーのロールがありません。"), again: L("You have measured this flight, or it was settled meanwhile. Please reload the page.", "測定済みか、その間に結果が確定しました。ページを開き直してください。"),
     own: L("This is your own flight. Others measure it.", "これはあなたのフライトです。ほかの人が測ります。"), device: L("This link does not work any more. Ask your AI to run its command again; it then gives you a new link.", "このリンクは、もう使えません。AI に、コマンドをもう一度実行するよう頼んでください。新しいリンクが届きます。"),
+    uncheckable: L("This flight has to be measured on its own. Please mark the laps yourself.", "このフライトは、独立した測定が必要です。自分でラップに印を付けてください。"), looked: L("You have seen the marks of another for this flight. An AI of yours cannot measure it any more; please check the marks yourself.", "このフライトでは、ほかの人の印をもう見ています。AI に測ってもらうことはできません。自分で印を確認してください。"),
     closed: L("This flight is settled already.", "このフライトは、もう結果が出ています。"), checks: L("Please tick all three boxes, or send that the flight does not count.", "3つすべてにチェックを入れるか、対象外として送ってください。"),
     three: L("Three laps in a row are needed.", "連続3ラップが必要です。"), login: L("Please log in again.", "もう一度ログインしてください。"), other: L("Something went wrong. Please try again.", "うまくいきませんでした。もう一度お試しください。"),
   },
@@ -74,7 +79,7 @@ const T = {
         <p class="l"><a href={path(lang, "/time-attack/")}>{L("Time attack", "タイムアタック")}</a></p>
         <h1>{L("Lap timer", "タイムを測る")}</h1>
         <p>{L("Measure lap times from a flight video, frame by frame.", "フライトの動画から、1コマ単位でラップタイムを測ります。")}</p>
-        <p class="acts"><label class="btn yellow pick">{L("Open a video", "動画を開く")}<input type="file" id="file" accept="video/*,.mkv,.ts,.mov,.mp4" /></label> <a class="btn" id="login" href="/api/login" hidden>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn yellow" id="aijump" href="#aibox" hidden>{L("Let your AI measure it", "AI に測ってもらう")}</a> <a class="btn" id="outside" href="#outview" hidden>{L("View from outside", "外から撮った映像")}</a></p>
+        <p class="acts"><label class="btn yellow pick">{L("Open a video", "動画を開く")}<input type="file" id="file" accept="video/*,.mkv,.ts,.mov,.mp4" /></label> <a class="btn" id="login" href="/api/login" hidden>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn yellow" id="checkjump" href="#checkbox" hidden>{L("Check the marks of another", "ほかの人の印を確認")}</a> <a class="btn yellow" id="aijump" href="#aibox" hidden>{L("Let your AI measure it", "AI に測ってもらう")}</a> <a class="btn" id="outside" href="#outview" hidden>{L("View from outside", "外から撮った映像")}</a></p>
         <p id="say" role="status"></p>
         <div id="todo" hidden>
           <h2>{L("Flights to measure", "測定待ちのフライト")}</h2>
@@ -153,6 +158,18 @@ const T = {
         <p><b id="state"></b></p>
         <ul id="people"></ul>
         <p id="cannot"></p>
+        <div id="checkbox" hidden>
+          <h3>{L("Quick way: check the marks of another", "早い方法: ほかの人の印を確認する")}</h3>
+          <p>{L("Somebody has measured this flight. You can check their marks instead of starting from nothing: a few minutes. You do not see the times.", "このフライトは、もう誰かが測っています。最初から測る代わりに、その印を確認するだけでもかまいません。数分で終わります。タイムは見えません。")}</p>
+          <p><button class="btn yellow" type="button" id="checkgo">{L("Check the marks", "印を確認する")}</button></p>
+        </div>
+        <div id="compare" hidden>
+          <h3>{L("Do all pictures show the same place?", "どの画像も同じ場所ですか")}</h3>
+          <p>{L("The drone should be at the same place in each picture. If one is a frame off, move it with −1 or +1. Press a picture to see it in the video. The first lap after takeoff may look a little different.", "どの画像でも、機体が同じ場所にいるはずです。1コマずれていたら、−1 か +1 で動かします。画像を押すと、動画でその場所が見られます。離陸後の最初のラップは、少し違って見えることがあります。")}</p>
+          <ol id="pairs"></ol>
+          <p id="between" role="status"></p><p class="acts" id="betweenlist"></p>
+          <p>{L("Then check the openings with G, watch the view from outside, and send below.", "次に、G で開口を確かめ、外から撮った映像を見て、下から送ってください。")}</p>
+        </div>
         <div id="aibox" hidden tabindex="-1">
           <h3>{L("Let your own AI measure it", "自分の AI に測ってもらう")}</h3>
           <p>{L("Copy the instructions and paste them to an AI that can use your computer, such as Claude Code or Codex. It measures in its own way, and you allow it with one click. Its result counts as your measurement. Every flight also needs at least one person who measures without an AI.", "指示文をコピーして、お使いの PC を操作できる AI(Claude Code や Codex など)に貼り付けてください。測り方は AI が自分で決めます。許可は1回クリックするだけです。結果は、あなたの測定として数えます。ただし、どのフライトにも、AI を使わずに測る人が少なくとも1人必要です。")}</p>
@@ -219,7 +236,10 @@ const T = {
   #marks :global(.del) { font: inherit; font-size: 0.875rem; color: inherit; background: none; border: 0; min-height: 1.75rem; padding: 0; text-decoration: underline; cursor: pointer; }
   #people :global(li) { padding: 0.5rem 0; border-bottom: 1px solid var(--line); } #people:empty, #cannot:empty, #sendsay:empty { display: none; }
   #people :global(.btn) { margin-left: 0.8rem; font-size: 0.75rem; --py: 0.5rem; --px: 0.7rem; }
-  #aibox { scroll-margin-top: 1rem; }
+  #aibox, #checkbox, #compare { scroll-margin-top: 1rem; } #checkbox:not([hidden]) { margin-top: 1.4rem; border: 3px solid var(--ink); padding: 1rem 1.1rem; } #checkbox h3 { margin-top: 0; } #checkbox p:last-child { margin-bottom: 0; } #compare { margin-top: 1.4rem; }
+  #between { font-weight: 700; } #between.bad { background: var(--red); padding: 0.7rem 0.9rem; } #betweenlist:empty { display: none; }
+  #pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem; margin: 1rem 0; } #pairs :global(canvas) { display: block; width: 100%; height: auto; } #pairs :global(.pic) { display: block; width: 100%; padding: 0; border: 2px solid var(--ink); background: var(--ink); cursor: pointer; } #pairs :global(div) { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.4rem; } #pairs :global(b) { margin-right: auto; } #pairs :global(.btn) { --py: 0.5rem; --px: 0.8rem; }
+  :global(.hide-times) #best, :global(.hide-times) #copyrow { display: none; }
   #aibrief { width: 100%; margin-top: 0.8rem; font: 400 0.8rem/1.5 var(--mono); padding: 0.8rem; border: 1.5px solid var(--ink); } #aibrief[hidden] { display: none; } #people :global(small) { display: block; line-height: 1.5; overflow-wrap: anywhere; }
   #sendform, #takeoff, #aibox { margin-top: 1.4rem; } #sendform label:has(input) { display: flex; gap: 0.7rem; margin-top: 0.7rem; } #sendform input { width: 1.25rem; height: 1.25rem; flex: none; margin: 0.2rem 0 0; }
   #sendform label + p { margin-top: 1.1rem; }

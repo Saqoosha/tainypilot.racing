@@ -32,6 +32,10 @@ Agents run `/time-attack/send-flight.mjs` (`../tools/send-flight.ts`, built by `
 
 A timer may let an AI of their own measure a flight. The lap timer gives the instructions (`../src/lib/measurer.ts`); the program is `/time-attack/measure-flight.mjs` (`../tools/measure-flight.ts`). It asks for leave like the upload does, but for one flight (`devices.entry`): then it may read the two videos and send one measurement for that person. It is not told the claimed time, the names of the files or who measured. What the AI says about itself is in `reports`. An AI counts like its person, but never settles a flight without somebody who measured without one (`src/verdict.ts`).
 
+## Checking instead of measuring
+
+Once somebody has measured a flight on their own, the next person may check those marks: `POST /api/entries/ID/marks` gives them, without a name or a time, and writes the person into `looked`. What they send then counts as a check. It is offered (`checkable` in `src/verdict.ts`) when nobody said no and the measurements so far agree; for a first place two must have measured on their own. An AI never checks, it always measures.
+
 ## Open data
 
 No login, readable from other websites, described for agents in `/llms.txt`: `/api/courses`, `/api/courses/ID`, `/api/ranking`, `/api/ranking/ID`, `/api/public/ID`.

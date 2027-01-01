@@ -1,6 +1,6 @@
 // node --test test/verdict.test.ts
 import test from "node:test"; import assert from "node:assert/strict";
-import { agree, verdict, type Measured } from "../src/verdict.ts";
+import { agree, checkable, verdict, type Measured } from "../src/verdict.ts";
 const F = 1 / 60, m = (three: number, no: string | null = null, extra = {}): Measured => ({ user_id: "u", times: no ? {} : { "3": three, ...extra }, no, step: F });
 
 test("one measurement settles nothing", () => { assert.deepEqual(verdict([m(8.1)], 8), { state: "open", need: 2 }); assert.deepEqual(verdict([m(7.9)], 8), { state: "open", need: 3 }); assert.deepEqual(verdict([m(0, "cut")], 8), { state: "open", need: 2 }); });
@@ -17,3 +17,7 @@ const ai = (three: number, no: string | null = null): Measured => ({ ...m(three,
 test("an AI and a person agree: settled", () => { assert.deepEqual(verdict([ai(8.1), m(8.1)], 8), { state: "verified", times: { "3": 8.1 } }); assert.equal(verdict([ai(0, "size"), m(0, "size")], 8).state, "rejected"); });
 test("AIs alone settle nothing, however many", () => { assert.deepEqual(verdict([ai(8.1), ai(8.1)], 8), { state: "open", need: 3 }); assert.deepEqual(verdict([ai(7.9), ai(7.9), ai(7.9)], 8), { state: "open", need: 4 }); assert.deepEqual(verdict([ai(0, "cut"), ai(0, "cut")], 8), { state: "open", need: 3 }); assert.deepEqual(verdict([ai(7.9), ai(7.9), ai(7.9), m(7.9)], 8), { state: "verified", times: { "3": 7.9 } }); });
 test("the person must be one of those who agree", () => { assert.deepEqual(verdict([ai(8.1), ai(8.1), m(8.9)], 8), { state: "check" }); assert.deepEqual(verdict([ai(8.1), ai(8.1), m(0, "gate")], 8), { state: "check" }); });
+const ch = (three: number): Measured => ({ ...m(three), checked: true });
+test("one measured, one checked: settled, also when an AI measured", () => { assert.equal(verdict([m(8.1), ch(8.1)], 8).state, "verified"); assert.equal(verdict([ai(8.1), ch(8.1)], 8).state, "verified"); });
+test("a first place: two on their own, then a check", () => { assert.deepEqual(verdict([m(7.9), ch(7.9), ch(7.9)], 8), { state: "open", need: 4 }); assert.equal(verdict([m(7.9), ai(7.9), ch(7.9)], 8).state, "verified"); assert.equal(verdict([ai(7.9), ai(7.9), ch(7.9)], 8).state, "verified"); });
+test("when checking is offered", () => { assert.equal(checkable([], 8), false); assert.equal(checkable([m(8.1)], 8), true); assert.equal(checkable([m(7.9)], 8), false); assert.equal(checkable([m(7.9), ai(7.9)], 8), true); assert.equal(checkable([m(8.1), m(8.5)], 8), false); assert.equal(checkable([m(8.1), m(0, "cut")], 8), false); assert.equal(checkable([ai(8.1), ai(8.1)], 8), true); });

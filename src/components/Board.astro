@@ -7,7 +7,7 @@ const { lang, course, laps, short } = Astro.props, L = pick(lang);
 const T = {
   none: L("No time yet.", "まだタイムがありません。"), waiting: L("No time yet. Flights that wait to be measured: {n}", "まだタイムがありません。測定待ちのフライト: {n}"),
   locale: lang === "ja" ? "ja-JP" : "en-GB", flight: path(lang, "/time-attack/flight/"), date: L("Date", "日付"), video: L("Video", "動画"), watch: L("Watch", "見る"), setup: L("Setup", "構成"),
-  timed: L("Timed by", "計測方法"), measured: L("{n} people, frame by frame from the video", "{n}人が、動画を1コマ単位で測定"), measuredAi: L("{n} people, {a} of them with an AI, frame by frame from the video", "{n}人が、動画を1コマ単位で測定(うち{a}人は AI を使用)"), computer: L("Flight computed", "計算する場所"), sensors: L("Sensors", "センサー"), knows: L("Known before the flight", "事前に渡す情報"),
+  timed: L("Timed by", "計測方法"), measured: L("{n} people, frame by frame from the video", "{n}人が、動画を1コマ単位で測定"), withAi: L("{n} with an AI", "{n}人は AI を使用"), checkedBy: L("{n} by checking the marks of another", "{n}人はほかの人の印を確認"), computer: L("Flight computed", "計算する場所"), sensors: L("Sensors", "センサー"), knows: L("Known before the flight", "事前に渡す情報"),
 };
 ---
 <ol class:list={["times", { short }]} data-board={laps} data-course={course.id} data-t={JSON.stringify(T)}>

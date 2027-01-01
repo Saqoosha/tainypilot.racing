@@ -9,15 +9,16 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { parseArgs } from "node:util";
 import { ALL_FORMATS, BlobSource, EncodedPacketSink, Input } from "mediabunny";
+import { wholeLap } from "../src/lib/gates";
 import { bestRow, lapsOf, spacing } from "../src/lib/laps";
 import { Client, pause, stop } from "./client";
 
 const HELP: Record<string, string> = {
   key: "The permission is over. Run \"get\" again; your human then allows it with a click.", device: "Nobody allowed it in time. Run the same command again for a new link.", busy: "Too many programs are asking right now. Try again in some minutes.",
-  closed: "This flight is settled or gone. It needs no measurement any more.", "not-found": "There is no such flight.", again: "Your human has measured this flight already, or it was settled meanwhile.", role: "Your human does not have the timer role on Discord.", own: "This is your human's own flight. Others have to measure it.",
+  closed: "This flight is settled or gone. It needs no measurement any more.", "not-found": "There is no such flight.", again: "Your human has measured this flight already, or it was settled meanwhile.", looked: "Your human has seen the marks of another for this flight. An AI cannot measure it for them any more.", role: "Your human does not have the timer role on Discord.", own: "This is your human's own flight. Others have to measure it.",
   checks: "gates, uncut, autonomous and size must all be true, or give \"no\".", three: "Three laps in a row that count are needed.", ai: "ai: who measured, 1 to 80 characters.", method: "method: how you measured, 1 to 1000 characters.", notes: "notes: at most 1000 characters.", discord: "Discord does not answer. Try again in a minute.",
 };
-const NO = ["gate", "cut", "pilot", "size", "unclear"], FIELDS = ["marks", "skip", "gates", "uncut", "autonomous", "size", "no", "ai", "method", "notes"];
+const NO = ["gate", "cut", "pilot", "size", "unclear"], FIELDS = ["marks", "skip", "passes", "gates", "uncut", "autonomous", "size", "no", "ai", "method", "notes"];
 const { values: o, positionals: [what] } = parseArgs({ allowPositionals: true, options: { flight: { type: "string" }, check: { type: "boolean" }, "no-open": { type: "boolean" } } });
 if (!["get", "send"].includes(what) || !o.flight) stop("usage: node measure-flight.mjs get|send --flight LINK_TO_THE_FLIGHT [--check]");
 const page = new URL(o.flight!), id = page.searchParams.get("entry") ?? ""; if (!/^[0-9a-f-]{36}$/.test(id)) stop("--flight: the link must end in ?entry=...");
@@ -51,7 +52,7 @@ if (what === "get") {
   const c = await fetch(new URL(`/time-attack/courses/${f.course}.json`, page)); if (!c.ok) stop(`course file: ${c.status}`);
   writeFileSync(at("course.json"), JSON.stringify(await c.json(), null, 1)); writeFileSync(at("flight.json"), JSON.stringify({ ...f, files: names }, null, 1));
   const t = await framesOf(at(names.dvr)), s = spacing(t); writeFileSync(at("frames.csv"), "frame,seconds\n"); appendFileSync(at("frames.csv"), t.map((x, i) => `${i + 1},${(x - t[0]).toFixed(6)}\n`).join(""));
-  console.log(`frames.csv: ${t.length} frames of the DVR, ${(s.step * 1000).toFixed(2)} ms apart, ${s.gaps ? `${s.gaps} gaps, the longest ${(s.longest * 1000).toFixed(0)} ms` : "no gaps"}\nREADY: ${dir}`);
+  console.log(`frames.csv: ${t.length} frames of the DVR, ${(s.step * 1000).toFixed(2)} ms apart, ${s.gaps ? `${s.gaps} gaps, the longest ${(s.longest * 1000).toFixed(0)} ms, after frame ${t.slice(1).flatMap((x, i) => (x - t[i] > 1.6 * s.step ? [i + 1] : [])).slice(0, 20).join(", ")}` : "no gaps"}\nREADY: ${dir}`);
 } else {
   const m = json(at("measurement.json")) as Record<string, any>, strange = Object.keys(m).filter((k) => !FIELDS.includes(k)); if (strange.length) stop(`unknown fields: ${strange.join(", ")}. Known: ${FIELDS.join(", ")}`);
   for (const [k, max] of [["ai", 80], ["method", 1000], ["notes", 1000]] as const) { const v = m[k] ?? ""; if (typeof v !== "string" || v.trim().length > max || (k !== "notes" && !v.trim())) stop(HELP[k]); }
@@ -64,7 +65,9 @@ if (what === "get") {
     const marks = n.map((x, i) => ({ t: t[x - 1], counts: !skip.includes(i) })), best = bestRow(marks, 3); if (!best) return_three();
     lapsOf(marks).forEach((l, i) => console.log(`lap ${i + 1}: frame ${n[i]} to ${n[i + 1]}, ${l.time.toFixed(3)} s${l.counts ? "" : ", does not count"}`));
     console.log(`best three laps in a row: ${best!.time.toFixed(3)} s (laps ${best!.from + 1} to ${best!.from + 3})`);
-    body = { ...say, marks, step: spacing(t).step, gates: true, uncut: true, autonomous: true, size: true };
+    const order = (json(at("course.json")) as { order: string[] }).order, p = m.passes as [string, number][]; if (!Array.isArray(p) || !p.every((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isInteger(x[1]) && x[1] >= 1 && x[1] <= t.length)) stop(`passes: one whole lap, [opening, frame] for each of its ${order.length} passes`);
+    const passes = p.map(([o, f]) => [o, t[f - 1]] as [string, number]), wrong = wholeLap(passes.map(([o, t]) => ({ o, t })), marks.map((x) => x.t), order); if (wrong) stop(`passes: ${wrong}.`);
+    body = { ...say, passes, marks, step: spacing(t).step, gates: true, uncut: true, autonomous: true, size: true };
   }
   if (o.check) { console.log("Checked. Nothing was sent."); process.exit(0); }
   if (!site.pass) stop(HELP.key);

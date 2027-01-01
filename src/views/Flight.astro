@@ -10,7 +10,7 @@ const T = {
   locale: lang === "ja" ? "ja-JP" : "en-GB", base: path(lang, "/time-attack/"),
   gone: L("This flight is not public, or it was withdrawn.", "このフライトは公開されていないか、取り下げられました。"), broken: L("The flight could not be loaded. Please try again.", "読み込めませんでした。もう一度お試しください。"),
   laps: { "3": L("Three laps in a row", "連続3ラップ"), "10": L("Ten laps in a row", "連続10ラップ"), "1": L("Best lap", "ベストラップ") },
-  timed: L("Timed by", "計測方法"), measured: L("{n} people, frame by frame from the video", "{n}人が、動画を1コマ単位で測定"), measuredAi: L("{n} people, {a} of them with an AI, frame by frame from the video", "{n}人が、動画を1コマ単位で測定(うち{a}人は AI を使用)"), computer: L("Flight computed", "計算する場所"), sensors: L("Sensors", "センサー"), knows: L("Known before the flight", "事前に渡す情報"),
+  timed: L("Timed by", "計測方法"), measured: L("{n} people, frame by frame from the video", "{n}人が、動画を1コマ単位で測定"), withAi: L("{n} with an AI", "{n}人は AI を使用"), checkedBy: L("{n} by checking the marks of another", "{n}人はほかの人の印を確認"), computer: L("Flight computed", "計算する場所"), sensors: L("Sensors", "センサー"), knows: L("Known before the flight", "事前に渡す情報"),
 };
 const videos: [string, string][] = [["outside", L("View from outside", "外から撮った映像")], ["dvr", L("The drone's own picture", "機体のカメラ映像")]];
 ---

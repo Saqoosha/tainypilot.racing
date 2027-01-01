@@ -16,8 +16,8 @@ export function start(root: HTMLElement) {
   let input: Input | undefined, sink: CanvasSink | undefined, times: number[] = [], name = "", step = 0;
   let at = 0, shown = -1, busy = false, playing = 0, speed = 0.5, opened = 0, marks: Shot[] = [], ref: Shot | undefined;
   /** For the search: every frame as numbers, made once for a file. `maybe`: frames a person should look at. */
-  let small: (() => Promise<Float32Array | null>) | undefined, looks: Float32Array | null = null, maybe: number[] = [], searching = false;
-  const cache = new Map<number, ImageBitmap>(), sent = review(T, () => ({ marks, step }));
+  let small: ((tell: (percent: number) => void) => Promise<Float32Array | null>) | undefined, looks: Float32Array | null = null, maybe: number[] = [], searching = false;
+  const cache = new Map<number, ImageBitmap>(), sent = review(T, () => ({ marks, step }), (m) => take(m));
   const s3 = (t: number) => t.toFixed(3);
   /** Marks at the openings, for a flight whose course is known. Only to look at. */
   let opens: (Pass & { i: number })[] = [], order: string[] = []; const openers = [...$("gates").querySelectorAll<HTMLButtonElement>("[data-open]")];
@@ -129,12 +129,49 @@ export function start(root: HTMLElement) {
     pic.getContext("2d")!.drawImage(from, 0, 0, pic.width, pic.height);
     const m = { i, t: times[i], counts: true, pic, found }; marks.push(m); marks.sort((a, b) => a.i - b.i); return m;
   }
+  /** The marks of another, to be checked: they replace what is there. */
+  async function take(m: Mark[]) {
+    const id = opened; stop(); marks = []; ref = undefined; maybe = []; $("pairs").textContent = T.loadingMarks; root.classList.add("hide-times");
+    const at = m.map((x) => indexAt(x.t)); let n = 0;
+    for await (const w of sink!.canvasesAtTimestamps(at.map((i) => times[i]))) { if (id !== opened) return; const k = n++; if (w) add(at[k], w.canvas).counts = m[k].counts; }
+    list(); await between(id);
+  }
+  /** Does the view of the marks come again between them? Then two laps were taken for one: every picture looks right, and the time is twice as long. */
+  let again: number[] | null = null;
+  async function between(id: number) {
+    const box = $("between"), say = (t: string, bad = false) => { box.textContent = t; box.classList.toggle("bad", bad); }; again = null; say(T.lookingBetween.replace("{p}", "0")); searching = true;
+    try {
+      looks ??= await small!((p) => say(T.lookingBetween.replace("{p}", String(p)))); if (id !== opened || !looks) return;
+      const all = marks.map((m) => m.i), found = new Set<number>(); // from two of the marks: one alone may have a poor view
+      for (const i of [all[all.length >> 1], all[1] ?? all[0]]) for (const j of passes(looks, times, i, all).sure) if (j > all[0] && j < all.at(-1)! && ![...found].some((x) => Math.abs(times[x] - times[j]) < 0.3)) found.add(j);
+      again = [...found].sort((a, b) => a - b); searching = false; list();
+    } catch (e) { if (id === opened) { console.error(e); say(T.notSearched, true); } } finally { if (id === opened) searching = false; }
+  }
+  function betweens() {
+    if (!again) return; const left = again.filter((i) => marks.every((m) => Math.abs(m.t - times[i]) > 0.25)), box = $("between"); box.textContent = left.length ? T.between : T.noneBetween; box.classList.toggle("bad", !!left.length);
+    $("betweenlist").replaceChildren(...left.map((i) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = `${s3(times[i] - times[0])} s`; b.onclick = () => { stop(); go(i); $("work").scrollIntoView({ block: "start" }); }; return b; }));
+  }
+  /** One picture for each mark, large enough to compare. */
+  function pairs() {
+    if (!sent.checking) return;
+    $("pairs").replaceChildren(...marks.map((m, k) => {
+      const li = document.createElement("li"), pic = document.createElement("button"), c = document.createElement("canvas"), row = document.createElement("div"), b = document.createElement("b"); c.width = m.pic.width; c.height = m.pic.height; c.getContext("2d")!.drawImage(m.pic, 0, 0);
+      pic.type = "button"; pic.className = "pic"; pic.setAttribute("aria-label", T.markN.replace("{n}", String(k + 1))); pic.append(c); pic.onclick = () => { stop(); go(m.i); $("work").scrollIntoView({ block: "start" }); }; b.textContent = T.markN.replace("{n}", String(k + 1)); row.append(b);
+      for (const d of [-1, 1]) { const x = document.createElement("button"); x.type = "button"; x.className = "btn"; x.textContent = d < 0 ? "−1" : "+1"; x.onclick = () => nudge(m, d); row.append(x); }
+      li.append(pic, row); return li;
+    }));
+  }
+  async function nudge(m: Shot, d: number) {
+    const id = opened, i = m.i + d; if (!sink || i < 0 || i >= times.length || marks.some((x) => x.i === i)) return;
+    const w = await sink.getCanvas(times[i]); if (!w || id !== opened || !marks.includes(m)) return;
+    marks = marks.filter((x) => x !== m); const n = add(i, w.canvas); n.counts = m.counts; if (ref === m) ref = n; list();
+  }
   /** Looks for the passes that look like the compared mark and marks them. Unsure places are only shown. */
   async function search() {
     if (searching || !ref || !sink) return;
     const id = opened, from = ref; searching = true; stop(); auto(T.looking.replace("{p}", "0"));
     try {
-      looks ??= await small!(); if (id !== opened || !looks) return;
+      looks ??= await small!((p) => auto(T.looking.replace("{p}", String(p)))); if (id !== opened || !looks) return;
       const r = passes(looks, times, from.i, marks.map((m) => m.i)); let n = 0;
       for await (const w of sink.canvasesAtTimestamps(r.sure.map((i) => times[i]))) { if (id !== opened) return; const i = r.sure[n++]; if (w && !marks.some((m) => m.i === i)) add(i, w.canvas, true); }
       maybe = r.maybe; searching = false; list(); auto(r.sure.length ? T.foundN.replace("{n}", String(r.sure.length)) : r.known ? T.foundAll : T.found0);
@@ -151,7 +188,7 @@ export function start(root: HTMLElement) {
     $("refname").textContent = T.compare.replace("{n}", String(ref.i + 1));
   }
   function list() {
-    compare(); gates(); $("autobox").hidden = !marks.length;
+    compare(); gates(); pairs(); betweens(); $("autobox").hidden = !marks.length;
     // A place to look at is done with once there is a mark near it.
     maybe = maybe.filter((i) => marks.every((m) => Math.abs(m.t - times[i]) > 0.25)); $("maybebox").hidden = !maybe.length;
     $("maybe").replaceChildren(...maybe.map((i) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = `${s3(times[i] - times[0])} s`; b.onclick = () => { stop(); go(i); }; return b; }));
@@ -164,7 +201,7 @@ export function start(root: HTMLElement) {
     $("marks").replaceChildren(...marks.map((m, k) => {
       const li = document.createElement("li"), shot = document.createElement("button"), box = document.createElement("div"), p = document.createElement("p"), q = document.createElement("p"), del = document.createElement("button");
       shot.className = "shot"; shot.setAttribute("aria-label", `${T.frame} ${m.i + 1}`); shot.append(m.pic); shot.onclick = () => { ref = m; compare(); stop(); go(m.i); };
-      const b = document.createElement("b"); b.textContent = k ? `${T.lap} ${k}: ${s3(laps[k - 1].time)} s` : T.start; if (k && !m.counts) b.className = "off"; p.append(b);
+      const b = document.createElement("b"); b.textContent = k ? `${T.lap} ${k}${sent.checking ? "" : `: ${s3(laps[k - 1].time)} s`}` : T.start; if (k && !m.counts) b.className = "off"; p.append(b);
       q.className = "note"; q.textContent = `${s3(m.t - times[0])} s, ${T.frame} ${m.i + 1}${m.found ? `, ${T.byProgram}` : ""}`;
       box.append(p, q);
       if (k) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = m.counts; c.onchange = () => { m.counts = c.checked; list(); }; l.append(c, T.counts); box.append(l); }
@@ -183,7 +220,7 @@ export function start(root: HTMLElement) {
   }
 
   async function open(title: string, source: () => Source) {
-    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; ref = undefined; small = undefined; looks = null; maybe = []; searching = false; auto(""); at = 0; shown = -1; name = title;
+    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; ref = undefined; small = undefined; looks = null; maybe = []; again = null; root.classList.remove("hide-times"); searching = false; auto(""); at = 0; shown = -1; name = title;
     $("work").hidden = true; $("convert").hidden = true; say(T.reading);
     const fail = (t: string, convert = true) => { if (id === opened) { say(t); $("convert").hidden = !convert; } };
     try {
@@ -198,7 +235,7 @@ export function start(root: HTMLElement) {
       times = all.filter((t) => t >= 0).sort((a, b) => a - b);
       if (times.length < 2) return fail(T.noVideo, false);
       sink = new CanvasSink(track, { width: Math.min(WIDTH, await track.getDisplayWidth()), poolSize: 2 });
-      small = async () => {
+      small = async (tell) => {
         const n = times.length, out = new Float32Array(n * SIZE), c = document.createElement("canvas"); c.width = SMALL.width; c.height = SMALL.height;
         const g = c.getContext("2d", { willReadFrequently: true })!, packets = new EncodedPacketSink(track); let done = 0, told = 0, last = 0;
         // A recorder often leaves a broken frame, mostly the last one. Chrome skips it, Firefox stops there: then it goes on from the next key frame.
@@ -206,7 +243,7 @@ export function start(root: HTMLElement) {
         for await (const w of new CanvasSink(track, { ...SMALL, fit: "fill", poolSize: 2 }).canvases(from)) {
           if (id !== opened) return null;
           const i = indexAt(w.timestamp); g.drawImage(w.canvas, 0, 0); look(g.getImageData(0, 0, SMALL.width, SMALL.height).data, out.subarray(i * SIZE, (i + 1) * SIZE)); last = Math.max(last, i); done++;
-          if (performance.now() - told > 200) { told = performance.now(); auto(T.looking.replace("{p}", String(Math.floor((100 * done) / n)))); await new Promise((r) => setTimeout(r)); }
+          if (performance.now() - told > 200) { told = performance.now(); tell(Math.floor((100 * done) / n)); await new Promise((r) => setTimeout(r)); }
         }
         from = null;
         } catch (e) {

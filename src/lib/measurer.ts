@@ -19,12 +19,12 @@ Talk to me in ${b.language}. Write the measurement in English.
 
 ## Steps
 
-1. Work in a new folder. Get the program (Node 20 or later, one file, no dependencies):
+1. Work in a new folder. Get the program (Node 20 or later, one file, no dependencies; the part written for this is at its end, from "tools/client.ts" on, the rest reads video files):
    curl -fsS -o measure-flight.mjs ${site}/time-attack/measure-flight.mjs
 
 2. Fetch the flight:
    node measure-flight.mjs get --flight "${b.flight}"
-   It prints a link and opens it in my browser. Show me the link and the code right away: I log in there and press "Allow". The program waits up to 15 minutes for that. If you only see the output of a command when it ends, run it in the background and read its output. My permission is for this one flight, for six hours. The program keeps it in permission.json and deletes it after sending; leave that file alone.
+   Run this in the background and read its output: it prints a link (and opens it in my browser) and then waits up to 15 minutes. Show me the link and the code right away; I log in there and press "Allow". My permission is for this one flight, for six hours. The program keeps it in permission.json and deletes it after sending; leave that file alone.
 
    You get a folder flight-... with
    - dvr.*: the drone's own picture, from takeoff to landing. The laps are measured here.
@@ -34,17 +34,19 @@ Talk to me in ${b.language}. Write the measurement in English.
 
 3. Get the frames of the DVR as pictures, without adding or dropping any, for example:
    ffmpeg -i dvr.mp4 -map 0:v:0 -fps_mode passthrough frames/%06d.png
-   Compare the number of pictures with frames.csv. If they differ (a broken frame is common, mostly the last one), match them by time (ffmpeg's showinfo filter prints pts_time; subtract the one of the first frame). One frame off is an error.
+   Compare the number of pictures with frames.csv. If they differ (a broken frame is common, mostly the last one), match them by time (ffmpeg's showinfo filter prints pts_time; subtract the one of the first frame). One frame off is an error. Warnings about timestamps ("non monotonically increasing dts") do no harm as long as the number is right.
 
 4. Find the laps. A lap runs from a pass through the first opening of the order to the same pass one lap later. Some courses pass the first opening several times in a lap: follow the whole order.
+   - The usual mistake is to take two laps for one: both halves look right, and the time is twice as long. So look between two of your marks for the same view once more. If it is there, it is a lap of its own.
    - No single instant of the pass is prescribed. What counts is that the view is the same at both ends of a lap, so that the drone is at the same place.
    - Choose a frame that can be found again in every lap, for example the one in which a post of the opening reaches the edge of the picture. The second pass or a later one is a good model: right after takeoff the view is often different. If the flight has laps to spare, leave the first one out. If you need it and the view does not match, take the frame in which the camera crosses the plane of the opening, in the model as well, and say in notes how far off it could be.
    - For every other lap find the frame with the same view. Look at the pictures side by side, with the frames before and after. Ignore what is drawn on the screen (OSD) and black borders.
+   - Looking at pictures costs tokens. Let code do the search, and put several small frames into one contact sheet; look at single large frames only to decide.
    - Mark the start of the first lap, every start after it, and the end of the last one: one more mark than there are laps.
    - Two different ways to the same frame are better than one. If a mark could be off by more than one frame, say so in notes.
 
 5. Check what a person would check, by looking:
-   - gates: in every lap that counts, every opening is flown, in the order of course.json. Line up the two videos first, for example by the takeoff and the first pass; S is the side the drone enters first. Then go through one lap pass by pass in both videos, and compare the other laps with it, a picture every few frames.
+   - gates: in every lap that counts, every opening is flown, in the order of course.json. Line up the two videos first, for example by the first pass, or by the takeoff if it can be seen; S is the side the drone enters first. Then go through one lap pass by pass and write the frame of each pass into "passes"; the program refuses a lap with too few or too many. Compare the other laps with it, a picture every few frames. One camera does not show depth, so use both videos; if an opening stays doubtful, say which one in notes.
    - uncut: no cut and no change of speed (jumps in the picture, in frames.csv, in a timer on the screen)
    - autonomous: the view from outside shows a drone flying this course. Nobody can prove from a video that no human flew; answer with "pilot" only if you see it.
    - size: the obstacle fits the rule in course.json as far as one can see, for example against the drone or the pipes. "true" means that nothing speaks against it
@@ -53,6 +55,7 @@ Talk to me in ${b.language}. Write the measurement in English.
 {
   "marks": [412, 578, 741, 905, 1070],
   "skip": [],
+  "passes": [["S", 578], ["T", 586], ["S", 604], "... one whole lap, every opening in order"],
   "gates": true, "uncut": true, "autonomous": true, "size": true,
   "ai": "program and model, for example: Claude Code, Opus 5.6",
   "method": "how you found the frames, in a few sentences",
@@ -60,8 +63,9 @@ Talk to me in ${b.language}. Write the measurement in English.
 }
    - marks: frame numbers from frames.csv. At least three laps in a row that count.
    - ai: at most 80 characters, method and notes at most 1000 each
-   - skip: numbers of laps (1 is the first) that do not count, for example with a missed opening
-   - If the flight as a whole does not count, leave out marks, skip and the four checks and give "no" instead: "gate" (an opening was missed in too many laps), "cut" (cut or not at real speed), "pilot" (a person flew), "size" (the course has the wrong size) or "unclear" (the passes cannot be seen well enough). Say why in notes.
+   - passes: every opening of one of your laps, with the frame in which the drone goes through it, in the order of course.json. It starts at the pass of a mark and ends before the next one.
+   - skip: numbers of your marked laps (1 is the first between your marks, not the first one flown) that do not count, for example with a missed opening
+   - If the flight as a whole does not count, leave out marks, skip, passes and the four checks and give "no" instead: "gate" (an opening was missed in too many laps), "cut" (cut or not at real speed), "pilot" (a person flew), "size" (the course has the wrong size) or "unclear" (the passes cannot be seen well enough). Say why in notes.
 
 7. Check it, then send it:
    node measure-flight.mjs send --flight "${b.flight}" --check

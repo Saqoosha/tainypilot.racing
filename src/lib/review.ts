@@ -3,14 +3,14 @@ import { measuring } from "./measurer";
 import type { Mark } from "./laps";
 
 export interface Flight {
-  id: string; course: string; course_id: string; builder: string; flown: string; status: string; need: number; mine: boolean; measured: boolean; owner: boolean; may: boolean; reason: string | null;
-  times: Record<string, number>; rows: { user: string; name: string; times?: Record<string, number>; no?: string | null; by_ai: boolean; ai?: string | null; method?: string | null; notes?: string | null }[];
+  id: string; course: string; course_id: string; builder: string; flown: string; status: string; need: number; mine: boolean; measured: boolean; owner: boolean; may: boolean; check: boolean; /** Has seen the marks of another before. */ looked: boolean; reason: string | null;
+  times: Record<string, number>; rows: { user: string; name: string; times?: Record<string, number>; no?: string | null; by_ai: boolean; checked: boolean; ai?: string | null; method?: string | null; notes?: string | null }[];
 }
 const s3 = (t: number) => t.toFixed(3);
 
-export function review(T: Record<string, any>, get: () => { marks: Mark[]; step: number }) {
+export function review(T: Record<string, any>, get: () => { marks: Mark[]; step: number }, put: (marks: Mark[]) => Promise<void>) {
   const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-  let e: Flight | null = null, three = false;
+  let e: Flight | null = null, three = false, checking = false;
   const why = (r: string | null | undefined) => (r ?? "").split(",").map((x) => T.no[x] ?? x).join(", ");
   const note = (t: string) => ($("sendsay").textContent = t);
 
@@ -26,16 +26,17 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
   }
   function draw() {
     // "cannot" holds only our own sentences, one of them with a link.
-    const f = e; $("review").hidden = !f; if (!f) { $("whynot").hidden = $("aijump").hidden = true; return; }
+    const f = e; $("review").hidden = !f; if (!f) { $("whynot").hidden = $("aijump").hidden = $("checkjump").hidden = true; return; }
     $("state").textContent = (T.states[f.status] ?? f.status).replace("{n}", String(f.rows.length)).replace("{of}", String(f.need)).replace("{t}", f.times["3"] ? s3(f.times["3"]) : "").replace("{why}", why(f.reason));
     $("people").replaceChildren(...f.rows.map((r) => {
-      const li = document.createElement("li"), b = document.createElement("b"); b.textContent = r.name; li.append(b); if (r.by_ai) li.append(` (${T.withAi}${r.ai ? `: ${r.ai}` : ""})`);
+      const li = document.createElement("li"), b = document.createElement("b"); b.textContent = r.name; li.append(b); if (r.by_ai) li.append(` (${T.withAi}${r.ai ? `: ${r.ai}` : ""})`); else if (r.checked) li.append(` (${T.checkedMarks})`);
       if (r.times) li.append(` ${r.no ? why(r.no) : `${s3(r.times["3"])} s`}`);
       if (f.owner && f.status === "check" && r.times && !r.no) { const x = document.createElement("button"); x.className = "btn"; x.textContent = T.use; x.onclick = () => send("decide", { use: r.user }); li.append(x); }
       for (const [t, v] of [[T.how, r.method], [T.notes, r.notes]]) if (v) { const s = document.createElement("small"); s.textContent = `${t}: ${v}`; li.append(s); }
       return li;
     }));
-    $("sendform").hidden = $("aibox").hidden = $("aijump").hidden = !f.may;
+    $("checkbox").hidden = !f.check || checking; if (!f.may) checking = false; $("compare").hidden = !checking;
+    $("sendform").hidden = !f.may; $("aibox").hidden = $("aijump").hidden = !f.may || checking || f.looked; $("checkjump").hidden = $("checkbox").hidden;
     $("whynot").innerHTML = $("cannot").innerHTML = f.may || !["waiting", "measuring"].includes(f.status) ? "" : f.mine ? T.own : f.measured ? T.already : T.role;
     $("whynot").hidden = !$("whynot").textContent;
     $("takeoff").hidden = !f.owner || ["rejected", "withdrawn"].includes(f.status);
@@ -44,11 +45,19 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
   const ready = () => { $<HTMLButtonElement>("sendtime").disabled = !three; $("needthree").hidden = three; };
 
   $<HTMLFormElement>("sendform").onsubmit = (ev) => { ev.preventDefault(); const d = new FormData(ev.target as HTMLFormElement), { marks, step } = get(); send("measure", { marks: marks.map(({ t, counts }) => ({ t, counts })), step, gates: d.has("gates"), uncut: d.has("uncut"), autonomous: d.has("autonomous") }); };
+  $("checkgo").onclick = async () => {
+    if (!e!.looked && !confirm(T.sureCheck)) return; const b = $<HTMLButtonElement>("checkgo"); b.disabled = true; note("");
+    try {
+      const r = await fetch(`/api/entries/${e!.id}/marks`, { method: "POST" }), x = await r.json().catch(() => ({}));
+      if (!r.ok) { note(T.sendErrors[x.error] ?? T.sendErrors.other); return; }
+      checking = true; draw(); await put(x.marks); $("compare").scrollIntoView({ block: "start" });
+    } catch (err) { console.error(err); note(T.sendErrors.other); } finally { b.disabled = false; }
+  };
   $("aicopy").onclick = async () => {
     const u = new URL(location.pathname, location.origin); u.searchParams.set("entry", e!.id); const a = $<HTMLTextAreaElement>("aibrief"); a.value = measuring({ flight: u.href, language: T.language }); a.hidden = false;
     $("aisay").textContent = await navigator.clipboard.writeText(a.value).then(() => T.copiedAi, () => T.uncopied);
   };
   $("sendno").onclick = () => { const no = $<HTMLSelectElement>("why").value; if (!no) return note(T.pick); if (confirm(T.sureNo)) send("measure", { no }); };
   $("takeoffgo").onclick = () => { const no = $<HTMLSelectElement>("offwhy").value; if (!no) return note(T.pick); if (confirm(T.sureOff)) send("decide", { no }); };
-  return { load, close: () => { e = null; draw(); }, get flight() { return e; }, /** Whether the marks give three laps in a row. */ set three(v: boolean) { three = v; ready(); } };
+  return { load, close: () => { e = null; checking = false; draw(); }, get flight() { return e; }, /** The marks came from another: times stay hidden. */ get checking() { return checking; }, /** Whether the marks give three laps in a row. */ set three(v: boolean) { three = v; ready(); } };
 }
