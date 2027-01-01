@@ -5,7 +5,7 @@ import { pair } from "./pair";
 import { remote } from "./remote";
 import { allowing } from "./allow";
 import { checkLaps, lapStarts, nextOpening, type Pass } from "./gates";
-import { bestRow, lapsOf, spacing, type Mark } from "./laps";
+import { bestRow, lapsOf, oddLaps, spacing, type Mark } from "./laps";
 import { review } from "./review";
 
 const AROUND = 12, KEEP = 72, WIDTH = 1280;
@@ -204,6 +204,7 @@ export function start(root: HTMLElement) {
     maybe = maybe.filter((i) => marks.every((m) => Math.abs(m.t - times[i]) > 0.25)); $("maybebox").hidden = !maybe.length;
     $("maybe").replaceChildren(...maybe.map((i) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = `${s3(times[i] - times[0])} s`; b.onclick = () => { stop(); go(i); }; return b; }));
     const laps = lapsOf(marks), rows = best(); sent.three = rows.some((b) => b.n === 3);
+    const odd = oddLaps(marks); $("odd").hidden = !odd.length; $("odd").textContent = [...odd.map((x) => (x.short ? T.tooShort : T.tooLong).replace("{n}", String(x.lap))), T.oddHow].join(" ");
     $("empty").hidden = laps.length > 0; $("copyrow").hidden = $("exact").hidden = !laps.length;
     $("best").replaceChildren(...rows.map((b) => {
       const d = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd"), v = document.createElement("b"), s = document.createElement("small");
@@ -212,7 +213,7 @@ export function start(root: HTMLElement) {
     $("marks").replaceChildren(...marks.map((m, k) => {
       const li = document.createElement("li"), shot = document.createElement("button"), box = document.createElement("div"), p = document.createElement("p"), q = document.createElement("p"), del = document.createElement("button");
       shot.className = "shot"; shot.setAttribute("aria-label", `${T.frame} ${m.i + 1}`); shot.append(m.pic); shot.onclick = () => { ref = m; compare(); stop(); go(m.i); };
-      const b = document.createElement("b"); b.textContent = k ? `${T.lap} ${k}${sent.checking ? "" : `: ${s3(laps[k - 1].time)} s`}` : T.start; if (k && !m.counts) b.className = "off"; p.append(b);
+      const b = document.createElement("b"); b.textContent = k ? `${T.lap} ${k}${sent.checking ? "" : `: ${s3(laps[k - 1].time)} s`}` : T.start; if (k && !m.counts) b.className = "off"; p.append(b); const far = odd.find((x) => x.lap === k); if (far) { const s = document.createElement("span"); s.className = "far"; s.textContent = far.short ? T.short : T.long; p.append(" ", s); }
       q.className = "note"; q.textContent = `${s3(m.t - times[0])} s, ${T.frame} ${m.i + 1}${m.found ? `, ${T.byProgram}` : ""}`;
       box.append(p, q);
       if (k) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = m.counts; c.onchange = () => { m.counts = c.checked; list(); }; l.append(c, T.counts); box.append(l); }

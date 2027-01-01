@@ -12,6 +12,14 @@ export function bestRow(m: Mark[], n: number): { from: number; time: number } | 
   }
   return best;
 }
+/**
+ * Laps whose length is far from the usual one (more than 10 %): mostly a mark in the wrong place, often at the first pass after takeoff. Only for a warning, they count all the same.
+ * In the flights we have logs of, no lap is more than 4 % off; a first mark ten frames late made one 16 % shorter.
+ */
+export function oddLaps(m: Mark[]): { lap: number; short: boolean }[] {
+  const l = lapsOf(m), s = l.map((x) => x.time).sort((a, b) => a - b), n = s.length, usual = (s[(n - 1) >> 1] + s[n >> 1]) / 2;
+  return n < 3 ? [] : l.flatMap((x, i) => (x.counts && Math.abs(x.time / usual - 1) > 0.1 ? [{ lap: i + 1, short: x.time < usual }] : []));
+}
 /** Spacing of the frames: the usual step, and the gaps where at least one frame is missing. */
 export function spacing(times: number[]) {
   const d = times.slice(1).map((t, i) => t - times[i]), step = [...d].sort((a, b) => a - b)[d.length >> 1] ?? 0;
