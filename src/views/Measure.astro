@@ -41,6 +41,7 @@ const T = {
   gone: L("This flight is not here any more.", "このフライトは、もうありません。"),
   looking: L("Looking through the video: {p}%", "動画を調べています: {p}%"),
   foundN: L("Passes found: {n}. Please look at every picture: they should all show the same place.", "{n} か所見つけました。画像を1枚ずつ見て、どれも同じ場所か確かめてください。"),
+  foundAll: L("The passes that look like this one all have a mark already.", "これと同じ見え方の通過には、もう全部印が付いています。"),
   found0: L("Nothing found that is sure. Try a mark from the middle of the flight, or mark the passes yourself.", "確実な場所は見つかりませんでした。飛行の途中の通過に印を付けて試すか、自分で印を付けてください。"),
   byProgram: L("found by the program", "自動"),
   frame: L("Frame", "コマ"), lap: L("Lap", "ラップ"), start: L("Start", "スタート"), counts: L("Counts", "数える"), remove: L("Remove", "消す"),
@@ -104,6 +105,7 @@ const T = {
         <p class="pad" id="empty">{L("No lap yet. A lap needs two marks.", "まだラップがありません。印が2つで1ラップです。")}</p>
         <dl id="best"></dl>
         <ol id="marks"></ol>
+        <p class="pad" id="whynot" hidden></p>
         <p class="pad" id="copyrow" hidden><button class="btn" id="copy">{T.copy}</button></p>
         <p class="cap" id="exact" hidden></p>
       </Panel>

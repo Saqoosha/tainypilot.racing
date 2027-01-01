@@ -1,5 +1,6 @@
 // The submit page: login state, a check that each video can be measured, upload in parts, and the list of one's own flights.
-import { ALL_FORMATS, BlobSource, Input, UrlSource, type Source } from "mediabunny";
+import { ALL_FORMATS, BlobSource, Input, type Source } from "mediabunny";
+import { remote } from "./remote";
 import { instructions } from "./agent";
 import { showLog } from "./flightlog";
 import type { Log } from "./log";
@@ -117,7 +118,7 @@ export function start(root: HTMLElement) {
     need(); $("unsure").hidden = !e.unsure; $("unsure-text").textContent = e.unsure;
     const files = await Promise.all(KINDS.map(async (k) => {
       const src = `/api/entries/${id}/video/${k}`; $<HTMLVideoElement>(`r-${k}`).src = src; $(`rs-${k}`).textContent = T.checking;
-      const s = await length(new UrlSource(new URL(src, location.href).href)); $(`rs-${k}`).textContent = s === null ? T.bad : T.good.replace("{s}", s.toFixed(1)); return s !== null;
+      const s = await length(remote(new URL(src, location.href).href)); $(`rs-${k}`).textContent = s === null ? T.bad : T.good.replace("{s}", s.toFixed(1)); return s !== null;
     }).concat(showLog($("seenlog").querySelector<HTMLElement>(".log")!, e.course, e.log, $<HTMLVideoElement>("r-dvr")).then(() => { $("seenlog").hidden = !e.log; return true; })));
     if (looking === id) { seen = files.every(Boolean); ready(); }
   }

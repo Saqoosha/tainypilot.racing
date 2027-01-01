@@ -20,7 +20,7 @@ That nobody touches the sticks cannot be seen in a video. The entrant declares i
 
 ## The other laps, found by the program
 
-`../src/lib/autolap.ts`: from one mark it looks for the same view in the rest of the recording, in the browser of the person who measures. Sure places get a mark, others are only offered, and a person checks every one. Tried on 76 of our own flights against their logs: 224 of 249 later passes found, none at a wrong place, half within 5 ms, at most 29 ms off. The pass after takeoff is never found. Not tried on recordings of other people yet.
+`../src/lib/autolap.ts`: from one mark it looks for the same view in the rest of the recording, in the browser of the person who measures. Sure places get a mark, others are only offered, and a person checks every one. Tried on 76 of our own flights against their logs: 223 of 249 later passes found, none at a wrong place, half within 5 ms, at most 29 ms off. The pass after takeoff is never found. The first recording of another team showed what ours do not have: an OSD and black borders, which stand still and made different places look alike (taken out now), 30 frames a second, and a broken last frame at which Firefox stops.
 
 ## Flights prepared by an AI agent
 

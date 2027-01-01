@@ -1,6 +1,7 @@
 // The lap timer page. mediabunny reads the file in the browser: the time stamp of every frame, and the picture of exactly that frame.
-import { ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink, Input, UrlSource, type Source } from "mediabunny";
-import { SIZE, SMALL, look, passes } from "./autolap";
+import { ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink, Input, type Source } from "mediabunny";
+import { SIZE, SMALL, look, moving, passes } from "./autolap";
+import { remote } from "./remote";
 import { bestRow, lapsOf, spacing, type Mark } from "./laps";
 import { review } from "./review";
 
@@ -101,7 +102,7 @@ export function start(root: HTMLElement) {
       looks ??= await small!(); if (id !== opened || !looks) return;
       const r = passes(looks, times, from.i, marks.map((m) => m.i)); let n = 0;
       for await (const w of sink.canvasesAtTimestamps(r.sure.map((i) => times[i]))) { if (id !== opened) return; const i = r.sure[n++]; if (w && !marks.some((m) => m.i === i)) add(i, w.canvas, true); }
-      maybe = r.maybe; searching = false; list(); auto(r.sure.length ? T.foundN.replace("{n}", String(r.sure.length)) : T.found0);
+      maybe = r.maybe; searching = false; list(); auto(r.sure.length ? T.foundN.replace("{n}", String(r.sure.length)) : r.known ? T.foundAll : T.found0);
     } catch (e) { if (id === opened) { console.error(e); searching = false; list(); auto(T.broken); } }
     finally { if (id === opened) searching = false; }
   }
@@ -163,13 +164,21 @@ export function start(root: HTMLElement) {
       sink = new CanvasSink(track, { width: Math.min(WIDTH, await track.getDisplayWidth()), poolSize: 2 });
       small = async () => {
         const n = times.length, out = new Float32Array(n * SIZE), c = document.createElement("canvas"); c.width = SMALL.width; c.height = SMALL.height;
-        const g = c.getContext("2d", { willReadFrequently: true })!, seen = new Uint8Array(n); let done = 0, told = 0;
-        for await (const w of new CanvasSink(track, { ...SMALL, fit: "fill", poolSize: 2 }).canvases(times[0])) {
+        const g = c.getContext("2d", { willReadFrequently: true })!, packets = new EncodedPacketSink(track); let done = 0, told = 0, last = 0;
+        // A recorder often leaves a broken frame, mostly the last one. Chrome skips it, Firefox stops there: then it goes on from the next key frame.
+        for (let from: number | null = times[0]; from !== null; ) try {
+        for await (const w of new CanvasSink(track, { ...SMALL, fit: "fill", poolSize: 2 }).canvases(from)) {
           if (id !== opened) return null;
-          const i = indexAt(w.timestamp); g.drawImage(w.canvas, 0, 0); look(g.getImageData(0, 0, SMALL.width, SMALL.height).data, out.subarray(i * SIZE, (i + 1) * SIZE)); seen[i] = 1; done++;
+          const i = indexAt(w.timestamp); g.drawImage(w.canvas, 0, 0); look(g.getImageData(0, 0, SMALL.width, SMALL.height).data, out.subarray(i * SIZE, (i + 1) * SIZE)); last = Math.max(last, i); done++;
           if (performance.now() - told > 200) { told = performance.now(); auto(T.looking.replace("{p}", String(Math.floor((100 * done) / n)))); await new Promise((r) => setTimeout(r)); }
         }
-        return out;
+        from = null;
+        } catch (e) {
+          if (id !== opened) return null;
+          const key = await packets.getKeyPacket(times[last]), next = key && (await packets.getNextKeyPacket(key)); console.warn("broken frame after", times[last], e);
+          from = next && next.timestamp > from! ? next.timestamp : null; if (from === null && done < n / 2) throw e;
+        }
+        return moving(out);
       };
     } catch (e) { console.error(e); return fail(T.cannot); }
     if (id !== opened) return;
@@ -186,7 +195,7 @@ export function start(root: HTMLElement) {
     if (!r.ok) return say(r.status === 404 ? T.gone : T.broken);
     const e = sent.flight!, video = (k: string) => new URL(`/api/entries/${encodeURIComponent(id)}/video/${k}`, location.href).href;
     $<HTMLAnchorElement>("outside").href = video("outside"); $("outside").hidden = false;
-    await open(`${e.course}: ${e.builder}, ${e.flown}`, () => new UrlSource(video("dvr")));
+    await open(`${e.course}: ${e.builder}, ${e.flown}`, () => remote(video("dvr")));
   }
   const u = new URL(location.href), entry = u.searchParams.get("entry"), error = u.searchParams.get("error");
   if (entry) {

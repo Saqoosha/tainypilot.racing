@@ -25,7 +25,7 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
   }
   function draw() {
     // "cannot" holds only our own sentences, one of them with a link.
-    const f = e; $("review").hidden = !f; if (!f) return;
+    const f = e; $("review").hidden = !f; if (!f) { $("whynot").hidden = true; return; }
     $("state").textContent = (T.states[f.status] ?? f.status).replace("{n}", String(f.rows.length)).replace("{of}", String(f.need)).replace("{t}", f.times["3"] ? s3(f.times["3"]) : "").replace("{why}", why(f.reason));
     $("people").replaceChildren(...f.rows.map((r) => {
       const li = document.createElement("li"), b = document.createElement("b"); b.textContent = r.name; li.append(b);
@@ -34,7 +34,8 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
       return li;
     }));
     $("sendform").hidden = !f.may;
-    $("cannot").innerHTML = f.may || !["waiting", "measuring"].includes(f.status) ? "" : f.mine ? T.own : f.measured ? T.already : T.role;
+    $("whynot").innerHTML = $("cannot").innerHTML = f.may || !["waiting", "measuring"].includes(f.status) ? "" : f.mine ? T.own : f.measured ? T.already : T.role;
+    $("whynot").hidden = !$("whynot").textContent;
     $("takeoff").hidden = !f.owner || ["rejected", "withdrawn"].includes(f.status);
     ready();
   }
