@@ -14,6 +14,8 @@ export function pair(root: HTMLElement, T: Record<string, string>, now: () => nu
   };
   const at = () => { const t = out.currentTime || 0; $("outsec").textContent = `${t.toFixed(2)} s`; bar.max = String(out.duration || 0); if (want === null) bar.value = String(t); };
   for (const e of ["timeupdate", "seeked", "durationchange"]) out.addEventListener(e, at);
+  // Safari shows nothing before the first seek, and the person has to see something to line up.
+  out.addEventListener("loadedmetadata", () => { if (!out.currentTime) seek(0.001); });
   /** The person moves the outside video: alone before the link, both after it. */
   const move = (t: number) => { pause(); out.pause(); if (off !== null) lead(clamp(t) - off); else seek(t); };
   bar.oninput = () => move(+bar.value);
