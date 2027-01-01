@@ -2,6 +2,7 @@
 // Sends a flight to the time attack: Discord login, the form, the two videos.
 import Base from "../layouts/Base.astro";
 import Panel from "../components/Panel.astro";
+import Allow from "../components/Allow.astro";
 import FlightLog from "../components/FlightLog.astro";
 import { courses, letters } from "../lib/courses";
 import { PARTS, TEXT_MAX } from "../lib/drone";
@@ -64,12 +65,7 @@ const files: [string, string, string][] = [
         <p id="out" class="acts" hidden><a class="btn yellow" id="login" href={`/api/login?next=${encodeURIComponent(here)}`}>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn" href={LINKS.discord}>{L("Join the server", "サーバーに参加")}</a></p>
         <p id="in" hidden><img id="face" width="44" height="44" alt="" /><span>{L("Logged in as", "ログイン中:")} <b id="who"></b></span><button class="btn" id="logout">{L("Log out", "ログアウト")}</button></p>
         <p id="say" role="status"></p>
-        <div id="allow" hidden>
-          <h2>{L("Your agent wants to upload a flight", "エージェントがフライトをアップロードしようとしています")}</h2>
-          <p>{L("Code:", "コード:")} <b class="num" id="allow-code"></b></p>
-          <p>{L("Allow it only if you started this yourself and your agent shows the same code. For six hours it can then upload flights for your check. It cannot send them, and it sees nothing else of your account.", "自分で始めた場合だけ許可してください。エージェントが出したコードと同じか、確かめてください。許可すると、6時間のあいだ、確認待ちのフライトをアップロードできます。送信はできません。アカウントのほかの情報も見えません。")}</p>
-          <p class="acts"><button class="btn yellow" id="allow-yes">{L("Allow", "許可する")}</button> <button class="btn" id="allow-no">{L("Do not allow", "許可しない")}</button></p>
-        </div>
+        <Allow lang={lang} title={L("Your agent wants to upload a flight", "エージェントがフライトをアップロードしようとしています")} text={L("Allow it only if you started this yourself and your agent shows the same code. For six hours it can then upload flights for your check. It cannot send them, and it sees nothing else of your account.", "自分で始めた場合だけ許可してください。エージェントが出したコードと同じか、確かめてください。許可すると、6時間のあいだ、確認待ちのフライトをアップロードできます。送信はできません。アカウントのほかの情報も見えません。")} />
       </div>
     </section>
     <Panel n={1} id="next" title={L("What happens next", "送ったあとの流れ")} sub={L("フロー", "FLOW")} class="w7" flush livery>
@@ -129,7 +125,6 @@ const files: [string, string, string][] = [
 <style>
   #check:not([hidden]) { margin-bottom: 1.5rem; } #unsure { border-left: 4px solid var(--yellow); padding-left: 1rem; margin-top: 1rem; } #unsure-text { white-space: pre-line; }
   #seen:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.5rem; } #seenlog { grid-column: 1 / -1; } figure { margin: 0; } figcaption { font-weight: 800; margin-bottom: 0.3rem; } figure small { margin-top: 0.35rem; } #seen video { display: block; width: 100%; max-height: 60vh; background: var(--ink); }
-  #allow { margin-top: 1.2rem; border: 3px solid var(--ink); background: var(--yellow); padding: 1rem 1.1rem; } #allow h2 { font-size: 1.25rem; line-height: 1.3; margin: 0 0 0.6rem; } #allow p { margin: 0 0 0.7rem; } #allow .acts { margin-bottom: 0; } #allow .btn.yellow { background: var(--ink); color: #fff; } #allow-code { font-size: 1.5rem; }
   #copykey { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
   #brief { width: 100%; font: 400 0.8rem/1.5 var(--mono); padding: 0.8rem; border: 1.5px solid var(--ink); } #brief[hidden] { display: none; } #copysay { font-weight: 700; margin-left: 0.4rem; }
   form { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.2rem 1.5rem; }

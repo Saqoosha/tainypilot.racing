@@ -21,7 +21,7 @@ export interface Entry {
 }
 /** "review": sent by an agent, waits for its person. Nobody else sees it. */
 export type Status = "draft" | "review" | "waiting" | "measuring" | "check" | "verified" | "rejected" | "withdrawn";
-export interface MeasuredRow { entry: string; user_id: string; user_name: string; marks: string; times: string; no: string | null; step: number; created: number }
+export interface MeasuredRow { entry: string; user_id: string; user_name: string; marks: string; times: string; no: string | null; step: number; created: number; /** Measured by an AI: which one, how, and what it was not sure about. */ ai: string | null; method: string | null; notes: string | null }
 const OPEN: Status[] = ["waiting", "measuring"], SHOWN: Status[] = [...OPEN, "check", "verified", "rejected"], SQL_OPEN = "('waiting', 'measuring')";
 /** Why a flight does not count. The words for people are in discord.ts and in the page. */
 const NO = ["gate", "cut", "pilot", "size", "unclear"];
@@ -46,8 +46,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, entry TEXT NOT NULL, text TEXT NOT NULL, ping TEXT)`,
   // One key for each person; a new one replaces the old one. Only its hash is kept.
   `CREATE TABLE IF NOT EXISTS keys (user_id TEXT PRIMARY KEY, user_name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
-  // Uploads without a key: a program asks, its person allows it on the submit page. Only the hash of the program's secret is kept.
-  `CREATE TABLE IF NOT EXISTS devices (hash TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, allowed INTEGER, user_id TEXT, user_name TEXT)`,
+  // A program asks, its person allows it: to upload, or to measure one flight (`entry`). Only the hash of the program's secret is kept.
+  `CREATE TABLE IF NOT EXISTS devices (hash TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, allowed INTEGER, user_id TEXT, user_name TEXT, entry TEXT)`,
+  // Measurements that were made by an AI.
+  `CREATE TABLE IF NOT EXISTS reports (entry TEXT NOT NULL, user_id TEXT NOT NULL, ai TEXT NOT NULL, method TEXT NOT NULL, notes TEXT NOT NULL, PRIMARY KEY (entry, user_id))`,
   // Entries made by an agent: what it was not sure about, and the flight data (lib/log.ts) as JSON.
   `CREATE TABLE IF NOT EXISTS extras (entry TEXT PRIMARY KEY, unsure TEXT NOT NULL, log TEXT)`,
   // What the drone is made of (lib/drone.ts), as JSON.
@@ -68,7 +70,7 @@ export async function api(request: Request, env: Env): Promise<Response> {
   try {
     if (request.headers.has("authorization")) return await agent(request, env, at);
     // No cookie is looked at here, and what it gives is worth nothing before a person allows it. So the check of the origin is not needed.
-    if (at[0] === "device" && at.length === 1 && method === "POST") return await ask(env);
+    if (at[0] === "device" && at.length === 1 && method === "POST") return await ask(request, env);
     // Another site must not be able to act with a visitor's login.
     // Only our own pages may change something. `cf dev` behind another address rewrites Origin; Sec-Fetch-Site comes from the browser and no page can set it.
     if (method !== "GET" && method !== "HEAD" && request.headers.get("origin") !== new URL(env.SITE_URL).origin && request.headers.get("sec-fetch-site") !== "same-origin") throw new Stop(403, "origin");
@@ -84,7 +86,7 @@ export async function api(request: Request, env: Env): Promise<Response> {
     if (!["entries", "key", "device"].includes(at[0])) throw new Stop(404, "not-found");
     if (!me) throw new Stop(401, "login");
     await database(env);
-    if (at[0] === "device" && at.length === 2 && method === "POST") return await allow(env, me, at[1]);
+    if (at[0] === "device" && at.length === 2 && method === "POST") return await allow(request, env, me, at[1]);
     if (at[0] !== "entries") throw new Stop(404, "not-found");
     if (at.length === 1 && method === "POST") return await create(request, env, me);
     if (at.length === 1 && method === "GET") return await mine(env, me);
@@ -111,19 +113,24 @@ export async function api(request: Request, env: Env): Promise<Response> {
 
 const hash = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((x) => x.toString(16).padStart(2, "0")).join("");
 const secret = (prefix: string) => prefix + [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
-/** A program without a key asks for leave to upload. It keeps `device` to itself and shows `url`; its person opens that, compares `code` and allows it. */
-async function ask(env: Env) {
+/** A program without a key asks for leave to upload, or to measure the flight `entry`. It keeps `device` to itself and shows `url`; its person opens that, compares `code` and allows it. */
+async function ask(request: Request, env: Env) {
   await database(env);
+  const entry = ((await request.json().catch(() => null)) as { entry?: unknown } | null)?.entry ?? null;
+  if (entry !== null && !OPEN.includes((await entryOf(env, String(entry)))?.status as Status)) throw new Stop(409, "closed");
   const now = Date.now(), n = await env.DB.prepare("SELECT count(*) AS n FROM devices WHERE allowed IS NULL AND created > ?").bind(now - ASK).first<{ n: number }>();
   if (n!.n >= ASKS) throw new Stop(429, "busy");
   // 32 letters without those that look alike.
   const device = secret("tpd_"), c = [...crypto.getRandomValues(new Uint8Array(8))].map((x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join(""), code = `${c.slice(0, 4)}-${c.slice(4)}`;
-  await env.DB.prepare("INSERT INTO devices (hash, code, created) VALUES (?, ?, ?)").bind(await hash(device), code, now).run();
-  return json({ device, code, url: new URL(`/time-attack/submit/?allow=${code}`, env.SITE_URL).href, seconds: ASK / 1000 }, 201);
+  await env.DB.prepare("INSERT INTO devices (hash, code, created, entry) VALUES (?, ?, ?, ?)").bind(await hash(device), code, now, entry).run();
+  return json({ device, code, url: new URL(entry ? `/time-attack/measure/?entry=${entry}&allow=${code}` : `/time-attack/submit/?allow=${code}`, env.SITE_URL).href, seconds: ASK / 1000 }, 201);
 }
 /** The person allows it. From then on the program can do for them what a key can: see agent(). */
-async function allow(env: Env, me: Session, code: string) {
-  const r = await env.DB.prepare("UPDATE devices SET allowed = ?, user_id = ?, user_name = ? WHERE code = ? AND allowed IS NULL AND created > ?").bind(Date.now(), me.id, me.name, code, Date.now() - ASK).run();
+async function allow(request: Request, env: Env, me: Session, code: string) {
+  // The page says what it asked the person about. A code for something else does not fit.
+  const entry = ((await request.json().catch(() => null)) as { entry?: unknown } | null)?.entry ?? null;
+  if (entry !== null) { const e = await entryOf(env, String(entry)); if (!e) throw new Stop(404, "not-found"); await mayNow(env, me, e); if ((await measuredOf(env, e.id)).some((m) => m.user_id === me.id)) throw new Stop(409, "again"); }
+  const r = await env.DB.prepare("UPDATE devices SET allowed = ?, user_id = ?, user_name = ? WHERE code = ? AND entry IS ? AND allowed IS NULL AND created > ?").bind(Date.now(), me.id, me.name, code, entry, Date.now() - ASK).run();
   if (!r.meta.changes) throw new Stop(404, "device");
   return json({ allowed: true });
 }
@@ -139,17 +146,29 @@ async function agent(request: Request, env: Env, at: string[]) {
   const key = /^Bearer (tp[kd]_[0-9a-f]{48})$/.exec(request.headers.get("authorization")!)?.[1];
   await database(env);
   const h = key && (await hash(key)), now = Date.now(), device = !!key?.startsWith("tpd_");
-  const k = h && (await (device ? env.DB.prepare("SELECT user_id, user_name FROM devices WHERE hash = ? AND allowed > ?").bind(h, now - ALLOWED) : env.DB.prepare("SELECT user_id, user_name FROM keys WHERE hash = ? AND created > ?").bind(h, now - KEY_DAYS * DAY)).first<{ user_id: string; user_name: string }>());
+  const k = h && (await (device ? env.DB.prepare("SELECT user_id, user_name, entry FROM devices WHERE hash = ? AND allowed > ?").bind(h, now - ALLOWED) : env.DB.prepare("SELECT user_id, user_name FROM keys WHERE hash = ? AND created > ?").bind(h, now - KEY_DAYS * DAY)).first<{ user_id: string; user_name: string; entry?: string | null }>());
   if (device && at[0] === "device" && at.length === 1 && request.method === "GET") {
     if (!k && !(await env.DB.prepare("SELECT 1 FROM devices WHERE hash = ? AND allowed IS NULL AND created > ?").bind(h, now - ASK).first())) throw new Stop(404, "device");
     return json({ allowed: !!k });
   }
   if (!k) throw new Stop(401, "key");
   const me: Session = { id: k.user_id, name: k.user_name, exp: 0 };
+  if (k.entry) return await measurer(request, env, me, k.entry, at);
   if (at[0] === "entries" && at.length === 1 && request.method === "POST") return await create(request, env, me, true);
   const e = at[0] === "entries" && (await env.DB.prepare("SELECT * FROM entries WHERE id = ? AND user_id = ? AND id IN (SELECT entry FROM extras)").bind(at[1] ?? "", me.id).first<Entry>());
   if (e && at.length === 4 && request.method === "PUT") return await part(request, env, e, at[2], at[3]);
   if (e && at.length === 3 && at[2] === "done" && request.method === "POST") return await finish(request, env, e, true);
+  throw new Stop(403, "agent");
+}
+/** Everything a program may do that was allowed to measure one flight: read what it needs for that, and send one measurement. */
+async function measurer(request: Request, env: Env, me: Session, id: string, at: string[]) {
+  const e = at[0] === "entries" && at[1] === id && (await entryOf(env, id)), get = request.method === "GET";
+  if (!e) throw new Stop(403, "agent");
+  if (!OPEN.includes(e.status)) throw new Stop(409, "closed");
+  // Neither the claimed time nor how many have measured. The names of the files stay away too: people write times into them.
+  if (at.length === 2 && get) return json({ id: e.id, course: e.course, course_name: e.course_name, builder: e.builder, drone: e.drone, flown: e.flown, files: (await filesOf(env, id)).map((f) => ({ kind: f.kind, type: f.name.split(".").pop()!.toLowerCase(), size: f.size })) });
+  if (at.length === 4 && at[2] === "video" && get) return await video(request, env, e, at[3]);
+  if (at.length === 3 && at[2] === "measure" && request.method === "POST") return await measure(request, env, me, e, true);
   throw new Stop(403, "agent");
 }
 const extrasOf = async (env: Env, id: string) => { const x = await env.DB.prepare("SELECT unsure, log FROM extras WHERE entry = ?").bind(id).first<{ unsure: string; log: string | null }>(); return x && { unsure: x.unsure, log: x.log ? (JSON.parse(x.log) as Log) : null }; };
@@ -327,7 +346,7 @@ async function finish(request: Request, env: Env, e: Entry, byAgent = false) {
 }
 
 const entryOf = (env: Env, id: string) => env.DB.prepare("SELECT * FROM entries WHERE id = ?").bind(id).first<Entry>();
-const measuredOf = async (env: Env, id: string) => (await env.DB.prepare("SELECT * FROM measurements WHERE entry = ? ORDER BY created").bind(id).all<MeasuredRow>()).results;
+const measuredOf = async (env: Env, id: string) => (await env.DB.prepare("SELECT m.*, r.ai, r.method, r.notes FROM measurements m LEFT JOIN reports r ON r.entry = m.entry AND r.user_id = m.user_id WHERE m.entry = ? ORDER BY m.created").bind(id).all<MeasuredRow>()).results;
 const timesOf = (e: Entry): Times => (e.final ? JSON.parse(e.final) : {});
 
 /**
@@ -384,17 +403,28 @@ function read(b: Record<string, unknown> | null): { marks: Mark[]; times: Times;
   return { marks, times, no: null, step };
 }
 
-async function measure(request: Request, env: Env, me: Session, e: Entry) {
+/** Stops with the reason when this person may not measure this flight now. */
+async function mayNow(env: Env, me: Session, e: Entry) {
   if (e.user_id === me.id) throw new Stop(403, "own");
   if (!OPEN.includes(e.status)) throw new Stop(409, "closed");
   // Without an answer from Discord nobody gets in. The page keeps the marks, so trying again costs nothing.
   if (!(await mayMeasure(env, me).catch((x) => { console.error(x); throw new Stop(503, "discord"); }))) throw new Stop(403, "role");
-  const m = read((await request.json().catch(() => null)) as Record<string, unknown> | null);
+}
+async function measure(request: Request, env: Env, me: Session, e: Entry, byAi = false) {
+  await mayNow(env, me, e);
+  const b = (await request.json().catch(() => null)) as Record<string, unknown> | null, m = read(b), said = { ai: "", method: "", notes: "" };
+  if (byAi) {
+    if (!m.no && b!.size !== true) throw new Stop(400, "checks");
+    for (const [k, max] of [["ai", 80], ["method", 1000], ["notes", 1000]] as const) { said[k] = String(b![k] ?? "").replace(/\s+/g, " ").trim(); if (said[k].length > max || (k !== "notes" && !said[k])) throw new Stop(400, k); }
+  }
+  // The report first: a measurement by an AI must never be seen as one by a person. If the measurement is refused, what is left here belongs to nothing.
+  if (byAi) { if ((await measuredOf(env, e.id)).some((x) => x.user_id === me.id)) throw new Stop(409, "again"); await env.DB.prepare("INSERT OR REPLACE INTO reports (entry, user_id, ai, method, notes) VALUES (?, ?, ?, ?, ?)").bind(e.id, me.id, said.ai, said.method, said.notes).run(); }
+  else await env.DB.prepare("DELETE FROM reports WHERE entry = ? AND user_id = ? AND NOT EXISTS (SELECT 1 FROM measurements m WHERE m.entry = reports.entry AND m.user_id = reports.user_id)").bind(e.id, me.id).run();
   const put = await env.DB.prepare(`INSERT INTO measurements (entry, user_id, user_name, marks, times, no, step, created) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM entries WHERE id = ? AND status IN ${SQL_OPEN}) ON CONFLICT DO NOTHING`)
     .bind(e.id, me.id, me.name, JSON.stringify(m.marks), JSON.stringify(m.times), m.no, m.step, Date.now(), e.id).run();
   if (!put.meta.changes) throw new Stop(409, "again");
-  const rows = await measuredOf(env, e.id), v = verdict(rows.map((r): Measured => ({ user_id: r.user_id, times: JSON.parse(r.times), no: r.no, step: r.step })), await bestOf(env, e));
-  const count = `<@${me.id}> measured this flight (${rows.length} of ${v.state === "open" ? v.need : rows.length}).`;
+  const rows = await measuredOf(env, e.id), v = verdict(rows.map((r): Measured => ({ user_id: r.user_id, times: JSON.parse(r.times), no: r.no, step: r.step, ai: !!r.ai })), await bestOf(env, e));
+  const count = `<@${me.id}>${byAi ? ", with an AI," : ""} measured this flight (${rows.length} of ${v.state === "open" ? v.need : rows.length}).`;
   if (v.state === "open") {
     // Not said here that they differ or that it is fast: the next one should not know.
     await env.DB.batch([
@@ -420,7 +450,7 @@ async function bestOf(env: Env, e: Entry) {
 
 /** Writes a result and what the thread says about it: the result, and who measured what. `from`: the states it may come from. */
 async function settle(env: Env, e: Entry, to: Status, times: Times, reason: string | null, rows: MeasuredRow[], text?: string, ping = e.user_id, from: Status[] = OPEN) {
-  const who = rows.map((r) => { const t = JSON.parse(r.times) as Times; return `- <@${r.user_id}>: ${r.no ? `does not count, ${REASON[r.no]}` : `${s3(t["3"]!)} s`}`; });
+  const who = rows.map((r) => { const t = JSON.parse(r.times) as Times; return `- <@${r.user_id}>${r.ai ? ", with an AI" : ""}: ${r.no ? `does not count, ${REASON[r.no]}` : `${s3(t["3"]!)} s`}`; });
   const head = text ?? (to === "verified" ? `**Verified: ${s3(times["3"]!)} s** for three laps in a row. <@${e.user_id}>\nOn the board: ${new URL(`/time-attack/${e.course}/`, env.SITE_URL).href}` : `**This flight does not count:** ${reasons(reason)}. <@${e.user_id}>`);
   const done = await env.DB.prepare(`UPDATE entries SET status = ?, final = ?, reason = ?, changed = changed + 1 WHERE id = ? AND status IN (${from.map(() => "?").join()})`)
     .bind(to, to === "verified" ? JSON.stringify(times) : null, reason, e.id, ...from).run();
@@ -454,28 +484,28 @@ async function mine(env: Env, me: Session) {
 async function one(env: Env, me: Session, e: Entry) {
   const m = await measuredOf(env, e.id), owner = me.id === env.DISCORD_OWNER_ID, mine = e.user_id === me.id, measured = m.some((x) => x.user_id === me.id);
   // Until the flight is settled nobody sees numbers, also not the organiser, who may want to measure it too.
-  const open = OPEN.includes(e.status), rows = m.map((x) => ({ user: x.user_id, name: x.user_name, ...(open || (e.status === "check" && !owner) ? {} : { times: JSON.parse(x.times), no: x.no }) }));
+  const open = OPEN.includes(e.status), rows = m.map((x) => ({ user: x.user_id, name: x.user_name, by_ai: !!x.ai, ...(open || (e.status === "check" && !owner) ? {} : { times: JSON.parse(x.times), no: x.no, ai: x.ai, method: x.method, notes: x.notes }) }));
   // Discord may be down. Then the page lets people try, and the check at sending decides.
   const may = open && !mine && !measured && (await mayMeasure(env, me).catch((x) => (console.error(x), true)));
   return json({ id: e.id, course: e.course_name, course_id: e.course, builder: e.builder, drone: e.drone, flown: e.flown, status: e.status, need: e.need, mine, measured, owner, may, rows, times: timesOf(e), reason: e.reason });
 }
 
 /** A verified flight as everybody may see it: no Discord ids, no names of the people who measured. */
-const shown = (e: Entry & { people: number; parts: string | null }) => ({ parts: e.parts ? (JSON.parse(e.parts) as Parts) : null, id: e.id, course: e.course, course_name: e.course_name, builder: e.builder, drone: e.drone, date: e.flown, times: timesOf(e), computer: e.computer, sensors: e.sensors, knows: e.knows, people: e.people });
-const VERIFIED = "SELECT *, (SELECT count(*) FROM measurements m WHERE m.entry = entries.id AND m.no IS NULL) AS people, (SELECT data FROM parts p WHERE p.entry = entries.id) AS parts FROM entries WHERE status = 'verified'";
+const shown = (e: Entry & { people: number; with_ai: number; parts: string | null }) => ({ parts: e.parts ? (JSON.parse(e.parts) as Parts) : null, id: e.id, course: e.course, course_name: e.course_name, builder: e.builder, drone: e.drone, date: e.flown, times: timesOf(e), computer: e.computer, sensors: e.sensors, knows: e.knows, people: e.people, with_ai: e.with_ai });
+const VERIFIED = "SELECT *, (SELECT count(*) FROM measurements m WHERE m.entry = entries.id AND m.no IS NULL) AS people, (SELECT count(*) FROM measurements m JOIN reports r ON r.entry = m.entry AND r.user_id = m.user_id WHERE m.entry = entries.id AND m.no IS NULL) AS with_ai, (SELECT data FROM parts p WHERE p.entry = entries.id) AS parts FROM entries WHERE status = 'verified'";
 /**
  * All verified flights. `key` says which of them belong together: it follows the Discord account, not the name somebody typed,
  * so nobody can push another entrant's row away by taking that name. The organiser's key is the one of our own times on the built boards.
  */
 async function verified(env: Env): Promise<(ReturnType<typeof shown> & Verified)[]> {
   await database(env);
-  const r = await env.DB.prepare(`${VERIFIED} ORDER BY created LIMIT 1000`).all<Entry & { people: number; parts: string | null }>(), users = [...new Set(r.results.map((e) => e.user_id))];
+  const r = await env.DB.prepare(`${VERIFIED} ORDER BY created LIMIT 1000`).all<Entry & { people: number; with_ai: number; parts: string | null }>(), users = [...new Set(r.results.map((e) => e.user_id))];
   return r.results.map((e) => ({ ...shown(e), key: e.user_id === env.DISCORD_OWNER_ID ? "Saqoosha" : `#${users.indexOf(e.user_id)}` }));
 }
 const board = async (env: Env) => json({ flights: await verified(env) });
 async function open(request: Request, env: Env, at: string[]) {
   await database(env);
-  const e = await env.DB.prepare(`${VERIFIED} AND id = ?`).bind(at[1] ?? "").first<Entry & { people: number; parts: string | null }>();
+  const e = await env.DB.prepare(`${VERIFIED} AND id = ?`).bind(at[1] ?? "").first<Entry & { people: number; with_ai: number; parts: string | null }>();
   if (!e) throw new Stop(404, "not-found");
   if (at.length === 2) return json({ ...shown(e), log: (await extrasOf(env, e.id))?.log ?? null }, 200, { "access-control-allow-origin": "*" });
   if (at.length === 4 && at[2] === "video") return video(request, env, e, at[3]);
@@ -522,7 +552,7 @@ async function withdraw(env: Env, e: Entry) {
   if (SHOWN.includes(e.status)) {
     await wipe(env, e);
     await env.DB.batch([
-      ...["files", "extras", "parts", "measurements", "outbox"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)),
+      ...["files", "extras", "parts", "measurements", "reports", "outbox"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)),
       env.DB.prepare("UPDATE entries SET status = 'withdrawn', changed = changed + 1 WHERE id = ?").bind(e.id),
     ]);
   }

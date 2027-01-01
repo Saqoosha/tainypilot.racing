@@ -51,7 +51,7 @@ const TAG: Record<string, string> = { waiting: "Waiting", measuring: "Measuring"
 function message(env: Env, e: Entry, rows: MeasuredRow[]) {
   const link = (p: string) => new URL(p, env.SITE_URL).href;
   const lines = [`**Status: ${statusOf(e, rows.length)}**`];
-  if (rows.length) lines.push(`Measured by: ${rows.map((r) => `<@${r.user_id}>`).join(", ")}`);
+  if (rows.length) lines.push(`Measured by: ${rows.map((r) => `<@${r.user_id}>${r.ai ? " with an AI" : ""}`).join(", ")}`);
   if (e.status !== "withdrawn") lines.push(
     "", `Entrant: ${plain(e.builder)}, sent by <@${e.user_id}>`, `Drone: ${plain(e.drone)}`, `Flown on: ${e.flown}`, `Flight computed: ${plain(e.computer)}`, `Sensors: ${plain(e.sensors)}`, `Known before the flight: ${plain(e.knows)}`,
     "", ...(e.status === "verified" ? [`[Videos, public](${link(`/time-attack/flight/?id=${e.id}`)})`] : []), `[${e.status === "waiting" || e.status === "measuring" ? "Measure the laps" : "Open in the lap timer"}](${link(`/time-attack/measure/?entry=${e.id}`)})`);

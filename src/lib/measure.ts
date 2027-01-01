@@ -2,6 +2,7 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, EncodedPacketSink, Input, type Source } from "mediabunny";
 import { SIZE, SMALL, look, moving, passes } from "./autolap";
 import { remote } from "./remote";
+import { allowing } from "./allow";
 import { bestRow, lapsOf, spacing, type Mark } from "./laps";
 import { review } from "./review";
 
@@ -201,13 +202,15 @@ export function start(root: HTMLElement) {
     const r = await sent.load(id);
     if (r.status === 401) { $("login").hidden = false; return say(T.login); }
     if (!r.ok) return say(r.status === 404 ? T.gone : T.broken);
+    box?.show();
     const e = sent.flight!, video = (k: string) => new URL(`/api/entries/${encodeURIComponent(id)}/video/${k}`, location.href).href;
     beside(e.course_id, video("outside"));
     await open(`${e.course}: ${e.builder}, ${e.flown}`, () => remote(video("dvr")));
   }
   const u = new URL(location.href), entry = u.searchParams.get("entry"), error = u.searchParams.get("error");
+  const box = entry ? allowing(T as never, say, (c) => T.sendErrors[c] ?? T.sendErrors.other, entry) : null;
   if (entry) {
-    $<HTMLAnchorElement>("login").href = `/api/login?next=${encodeURIComponent(`${u.pathname}?entry=${entry}`)}`;
+    $<HTMLAnchorElement>("login").href = `/api/login?next=${encodeURIComponent(`${u.pathname}?entry=${entry}${box?.code ? `&allow=${box.code}` : ""}`)}`;
     if (error) { $("login").hidden = false; say(error === "member" ? T.member : T.noLogin); } else openEntry(entry).catch((e) => { console.error(e); say(T.broken); });
   }
 

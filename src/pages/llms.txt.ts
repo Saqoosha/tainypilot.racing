@@ -51,6 +51,12 @@ An agent can prepare everything; a person has to check and send it.
 3. Before the upload the program prints a link. Your human opens it, logs in and allows the upload with a click; the program waits for that.
 4. You give them the review link. Nothing is sent before they press send there.
 
-Without that click nothing can be uploaded. Do not log in for your human and do not ask for their password.
+## Measuring a flight
+
+People with the timer role on the Discord server may let an AI of their own measure a flight. They open the flight in the lap timer (from its post on Discord) and press "Copy the instructions" under "Let your own AI measure it". The text holds every step.
+
+## What only a person does
+
+Without that click nothing can be uploaded or measured. Do not log in for your human and do not ask for their password.
 `, { headers: { "content-type": "text/plain; charset=utf-8" } });
 };

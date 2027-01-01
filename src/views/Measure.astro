@@ -2,6 +2,7 @@
 // The lap timer: opens a video file in the browser, steps through its frames and works out the laps. Nothing is uploaded.
 import Base from "../layouts/Base.astro";
 import Panel from "../components/Panel.astro";
+import Allow from "../components/Allow.astro";
 import Figure from "../components/Figure.astro";
 import { courses } from "../lib/courses";
 import { LINKS, path, pick, type Lang } from "../i18n/lang";
@@ -26,6 +27,9 @@ const T = {
     check: L("The measurements differ. The organiser looks at them.", "測定結果が一致しません。主催者が確認します。"), verified: L("Verified: {t} s for three laps in a row.", "確定: 連続3ラップ {t} 秒。"),
     rejected: L("This flight does not count: {why}.", "このフライトは対象外です: {why}。"),
   },
+  language: L("English", "Japanese"), withAi: L("with an AI", "AI で測定"), how: L("How", "測り方"), notes: L("Not sure about", "自信のない点"),
+  copiedAi: L("Copied. Paste it to your AI.", "コピーしました。AI に貼り付けてください。"), uncopied: L("Your browser did not allow the copy. Please copy the text below.", "ブラウザがコピーを許可しませんでした。下の文章をコピーしてください。"),
+  allowed: L("Allowed. Your AI goes on by itself. Its measurement is saved under your name, marked as made with an AI.", "許可しました。AI が続きを進めます。測定結果は、AI が測ったという印を付けて、あなたの名前で保存されます。"), refused: L("Not allowed. Nothing was sent.", "許可しませんでした。何も送られていません。"),
   no: NO, use: L("Use this time", "このタイムを使う"), pick: L("Please choose a reason.", "理由を選んでください。"),
   sureNo: L("Send that this flight does not count?", "このフライトは対象外、と送りますか。"), sureOff: L("Take this flight off?", "このフライトを取り下げますか。"),
   thanks: L("Thank you. Your measurement is saved.", "ありがとうございます。測定結果を保存しました。"),
@@ -34,6 +38,7 @@ const T = {
   sendErrors: {
     discord: L("Discord does not answer, so your role could not be checked. Please send again in a minute.", "Discord が応答しないため、ロールを確認できませんでした。1分ほど待って、もう一度送ってください。"),
     role: L("You do not have the timer role on Discord.", "Discord のタイマーのロールがありません。"), again: L("You have measured this flight, or it was settled meanwhile. Please reload the page.", "測定済みか、その間に結果が確定しました。ページを開き直してください。"),
+    own: L("This is your own flight. Others measure it.", "これはあなたのフライトです。ほかの人が測ります。"), device: L("This link does not work any more. Ask your AI to run its command again; it then gives you a new link.", "このリンクは、もう使えません。AI に、コマンドをもう一度実行するよう頼んでください。新しいリンクが届きます。"),
     closed: L("This flight is settled already.", "このフライトは、もう結果が出ています。"), checks: L("Please tick all three boxes, or send that the flight does not count.", "3つすべてにチェックを入れるか、対象外として送ってください。"),
     three: L("Three laps in a row are needed.", "連続3ラップが必要です。"), login: L("Please log in again.", "もう一度ログインしてください。"), other: L("Something went wrong. Please try again.", "うまくいきませんでした。もう一度お試しください。"),
   },
@@ -67,6 +72,7 @@ const T = {
         <p>{L("Measure lap times from a flight video, frame by frame.", "フライトの動画から、1コマ単位でラップタイムを測ります。")}</p>
         <p class="acts"><label class="btn yellow pick">{L("Open a video", "動画を開く")}<input type="file" id="file" accept="video/*,.mkv,.ts,.mov,.mp4" /></label> <a class="btn" id="login" href="/api/login" hidden>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn" id="outside" href="#outview" hidden>{L("View from outside", "外から撮った映像")}</a></p>
         <p id="say" role="status"></p>
+        <Allow lang={lang} title={L("Your AI wants to measure this flight", "AI がこのフライトを測ろうとしています")} text={L("Allow it only if you started this yourself and your AI shows the same code. For six hours it can then download the two videos of this flight and send one measurement under your name. Once it has sent one, you cannot measure this flight yourself.", "自分で始めた場合だけ許可してください。AI が出したコードと同じか、確かめてください。許可すると、6時間のあいだ、このフライトの動画2本をダウンロードして、あなたの名前で測定結果を1回送れます。AI が送ったあとは、同じフライトを自分で測ることはできません。")} />
         <div id="convert" hidden>
           <p>{L("AVI files and some codecs do not open in a browser. This ffmpeg command makes an MP4 and keeps the time of every frame:", "AVI や一部のコーデックは、ブラウザで開けません。次の ffmpeg コマンドで、各コマの時刻を保ったまま MP4 に変換できます。")}</p>
           <p class="cmd"><code>ffmpeg -i input.avi -fps_mode passthrough -c:v libx264 -crf 18 -pix_fmt yuv420p output.mp4</code></p>
@@ -129,6 +135,12 @@ const T = {
         <p><b id="state"></b></p>
         <ul id="people"></ul>
         <p id="cannot"></p>
+        <div id="aibox" hidden>
+          <h3>{L("Let your own AI measure it", "自分の AI に測ってもらう")}</h3>
+          <p>{L("Copy the instructions and paste them to an AI that can use your computer, such as Claude Code or Codex. It measures in its own way, and you allow it with one click. Its result counts as your measurement. Every flight also needs at least one person who measures without an AI.", "指示文をコピーして、お使いの PC を操作できる AI(Claude Code や Codex など)に貼り付けてください。測り方は AI が自分で決めます。許可は1回クリックするだけです。結果は、あなたの測定として数えます。ただし、どのフライトにも、AI を使わずに測る人が少なくとも1人必要です。")}</p>
+          <p class="acts"><button class="btn" type="button" id="aicopy">{L("Copy the instructions", "指示文をコピー")}</button> <b id="aisay" role="status"></b></p>
+          <textarea id="aibrief" readonly hidden rows="12" aria-label={L("Instructions for the AI", "AI への指示文")}></textarea>
+        </div>
         <form id="sendform" hidden>
           <h3>{L("Send your measurement", "測定結果を送る")}</h3>
           <p>{L("The others do not see your numbers before the flight is settled, and you do not see theirs.", "結果が決まるまで、お互いの数字は見えません。")}</p>
@@ -181,7 +193,8 @@ const T = {
   #marks :global(.del) { font: inherit; font-size: 0.875rem; color: inherit; background: none; border: 0; min-height: 1.75rem; padding: 0; text-decoration: underline; cursor: pointer; }
   #people :global(li) { padding: 0.5rem 0; border-bottom: 1px solid var(--line); } #people:empty, #cannot:empty, #sendsay:empty { display: none; }
   #people :global(.btn) { margin-left: 0.8rem; font-size: 0.75rem; --py: 0.5rem; --px: 0.7rem; }
-  #sendform, #takeoff { margin-top: 1.4rem; } #sendform label:has(input) { display: flex; gap: 0.7rem; margin-top: 0.7rem; } #sendform input { width: 1.25rem; height: 1.25rem; flex: none; margin: 0.2rem 0 0; }
+  #aibrief { width: 100%; margin-top: 0.8rem; font: 400 0.8rem/1.5 var(--mono); padding: 0.8rem; border: 1.5px solid var(--ink); } #aibrief[hidden] { display: none; } #people :global(small) { display: block; line-height: 1.5; overflow-wrap: anywhere; }
+  #sendform, #takeoff, #aibox { margin-top: 1.4rem; } #sendform label:has(input) { display: flex; gap: 0.7rem; margin-top: 0.7rem; } #sendform input { width: 1.25rem; height: 1.25rem; flex: none; margin: 0.2rem 0 0; }
   #sendform label + p { margin-top: 1.1rem; }
   .btn:disabled { opacity: 0.5; cursor: default; } #sendsay { font-weight: 700; }
   .or { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; } .or select { min-height: 2.9rem; max-width: 100%; font: 400 1rem/1.4 var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--ink); border-radius: 0; padding: 0.4rem 0.6rem; }

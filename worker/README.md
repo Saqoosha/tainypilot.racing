@@ -28,6 +28,10 @@ The submit page gives a text to paste to an agent (`../src/lib/agent.ts`), which
 
 Agents run `/time-attack/send-flight.mjs` (`../tools/send-flight.ts`, built by `../scripts/agent-script.mjs`). Optional flight data (`../src/lib/log.ts`: laps, passes, path, details) is hidden from the people who measure and public with the verified flight.
 
+## Measured by an AI
+
+A timer may let an AI of their own measure a flight. The lap timer gives the instructions (`../src/lib/measurer.ts`); the program is `/time-attack/measure-flight.mjs` (`../tools/measure-flight.ts`). It asks for leave like the upload does, but for one flight (`devices.entry`): then it may read the two videos and send one measurement for that person. It is not told the claimed time, the names of the files or who measured. What the AI says about itself is in `reports`. An AI counts like its person, but never settles a flight without somebody who measured without one (`src/verdict.ts`).
+
 ## Open data
 
 No login, readable from other websites, described for agents in `/llms.txt`: `/api/courses`, `/api/courses/ID`, `/api/ranking`, `/api/ranking/ID`, `/api/public/ID`.

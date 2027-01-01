@@ -7,7 +7,7 @@ export const RULES = [
   "Fly the openings of each lap in order. A lap with a missed opening does not count.",
   "A lap runs from one pass through the first opening to the same pass a lap later. The best laps in a row count, all from one flight.",
   "Two uncut videos at real speed: the drone's own picture (DVR) from takeoff to landing, and a view from outside. The laps are measured in the DVR.",
-  "Two members of the Discord server measure each flight without knowing each other's result, three if it would be the fastest.",
+  "Two members of the Discord server measure each flight without knowing each other's result, three if it would be the fastest. A member may let an AI of their own measure; at least one of those who agree measures without an AI.",
   "Real flights only. Simulator runs do not count.",
 ];
 /** What the list has of each course. Paths start at the site; the Worker makes full addresses of them. */

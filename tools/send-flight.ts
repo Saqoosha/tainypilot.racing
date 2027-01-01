@@ -4,7 +4,6 @@
 // program to upload for some hours. It waits for that. A key from the submit page (--key) works too, for a machine that runs without a person.
 // It checks the entry, removes the recording place and the camera model from copies of the videos in memory (your files are not changed), uploads them,
 // and prints a link. Nothing is published by this: a person opens the link, looks at everything and sends it.
-import { spawn } from "node:child_process";
 import { openAsBlob, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -12,8 +11,9 @@ import { bestRow } from "../src/lib/laps";
 import { BadLog, doubts, readLog, type CourseFile, type Log } from "../src/lib/log";
 import { BadParts, readParts } from "../src/lib/drone";
 import { scrub } from "../src/lib/scrub";
+import { Client, stop } from "./client";
 
-const KINDS = ["dvr", "outside"] as const, TRIES = 5, LANES = 3, stop = (m: string): never => { console.error("STOP: " + m); process.exit(1); };
+const KINDS = ["dvr", "outside"] as const, LANES = 3;
 const HELP: Record<string, string> = {
   key: "This program may not upload any more. Run the same command again without --key; your human then allows it with a click.", busy: "Too many programs are asking right now. Try again in some minutes.", device: "Nobody allowed the upload in time. Run the same command again for a new link.", course: "Unknown course. Use the id, for example cube-0.", claimed: "claimed: the time for three laps in a row, in seconds.",
   flown: "flown: the date of the flight as YYYY-MM-DD, not in the future.", type: "Videos must be MP4, MOV, TS, MKV or WebM.", size: "A video may be at most 1 GB.", reviews: "Too many flights wait for review. Your human has to send or delete some of them on the submit page first.",
@@ -21,23 +21,10 @@ const HELP: Record<string, string> = {
 };
 const { values: o, positionals: [file] } = parseArgs({ allowPositionals: true, options: { page: { type: "string" }, key: { type: "string" }, check: { type: "boolean" }, "no-open": { type: "boolean" } } });
 if (!file || !o.page) stop("usage: node send-flight.mjs flight.json --page SUBMIT_PAGE [--check]");
-const page = new URL(o.page!), pause = (ms: number) => new Promise((r) => setTimeout(r, ms)), at = (p: string) => path.resolve(path.dirname(file), p);
+const page = new URL(o.page!), site = new Client(page, HELP), api = <T>(route: string, method: string, body?: BodyInit) => site.json<T>(route, method, body), at = (p: string) => path.resolve(path.dirname(file), p);
 const json = (p: string) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch (e) { return stop(`${p}: ${(e as Error).message}`); } };
 
-let pass = o.key;
-async function api<T>(route: string, method: string, body?: BodyInit): Promise<T> {
-  for (let n = 1; ; n++) {
-    let why = "";
-    try {
-      const r = await fetch(new URL("/api/" + route, page), { method, body, headers: pass ? { authorization: "Bearer " + pass } : {} }), b = await r.json().catch(() => ({}));
-      if (r.ok) return b as T;
-      why = `${r.status} ${b.error ?? ""} ${b.text ?? HELP[b.error] ?? ""}`.trim();
-      if (r.status < 500) stop(why); // a refusal stays a refusal
-    } catch (e) { why = String((e as Error).cause ?? e); }
-    if (n >= TRIES) stop(`the server cannot be reached: ${why}`);
-    await pause(1000 * 2 ** n);
-  }
-}
+site.pass = o.key;
 
 const e = json(file), known = ["course", "flown", "claimed", "builder", "drone", "computer", "sensors", "knows", "dvr", "outside", "unsure", "log", "parts"];
 const strange = Object.keys(e).filter((k) => !known.includes(k)); if (strange.length) stop(`unknown fields: ${strange.join(", ")}. Known: ${known.join(", ")}`);
@@ -64,17 +51,7 @@ for (const k of KINDS) {
 }
 if (o.check) { console.log(warn.length ? "Checked, with the doubts above. Nothing was sent." : "No doubts: the entry is complete, the videos can be cleaned, and laps, passes and path (those that are there) fit the course. Directions, the clock of the DVR and the pictures are not checked. Nothing was sent."); process.exit(0); }
 
-if (!pass) {
-  const a = await api<{ device: string; code: string; url: string; seconds: number }>("device", "POST"), link = new URL(a.url), until = Date.now() + a.seconds * 1000;
-  if (link.origin !== page.origin) stop(`the server gave a link to another site: ${link.origin}`);
-  console.log(`\nWAITING FOR YOUR HUMAN. Give them this link now; the upload starts when they press "Allow" there (${Math.round(a.seconds / 60)} minutes):\n${link.href}\nThe page shows the code ${a.code}. Nothing is published by this.`);
-  const [cmd, ...args] = process.platform === "darwin" ? ["open"] : process.platform === "win32" ? ["rundll32", "url.dll,FileProtocolHandler"] : ["xdg-open"];
-  // No browser on this machine: the link above is enough.
-  if (!o["no-open"]) spawn(cmd, [...args, link.href], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
-  pass = a.device;
-  for (;;) { await pause(2000); if ((await api<{ allowed: boolean }>("device", "GET")).allowed) break; if (Date.now() > until) stop(HELP.device); }
-  console.log("Allowed. Uploading.");
-}
+if (!site.pass) { await site.ask("the upload starts", undefined, !o["no-open"]); console.log("Allowed. Uploading."); }
 const { dvr: _d, outside: _o, log: _l, ...text } = e;
 const { id, part } = await api<{ id: string; part: number }>("entries", "POST", JSON.stringify({ ...text, log, files: Object.fromEntries(KINDS.map((k) => [k, { name: clean[k].name, size: clean[k].blob.size }])) }));
 const etags: Record<string, string[]> = { dvr: [], outside: [] }, jobs = KINDS.flatMap((k) => Array.from({ length: Math.ceil(clean[k].blob.size / part) }, (_, i) => ({ k, i }))), all = jobs.length; let done = 0;

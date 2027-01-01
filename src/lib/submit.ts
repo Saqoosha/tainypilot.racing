@@ -1,6 +1,7 @@
 // The submit page: login state, a check that each video can be measured, upload in parts, and the list of one's own flights.
 import { ALL_FORMATS, BlobSource, Input, type Source } from "mediabunny";
 import { remote } from "./remote";
+import { allowing } from "./allow";
 import { instructions } from "./agent";
 import { showLog } from "./flightlog";
 import type { Log } from "./log";
@@ -73,7 +74,7 @@ export function start(root: HTMLElement) {
   const ready = () => { send.disabled = busy || (!!looking && !seen) || !["autonomous", "publish"].every((n) => (form.elements.namedItem(n) as HTMLInputElement).checked); };
   form.addEventListener("input", ready);
   recall(); ready();
-  const asked = new URL(location.href).searchParams, wanted = { course: asked.get("course"), review: asked.get("review"), allow: asked.get("allow") };
+  const asked = new URL(location.href).searchParams, wanted = { course: asked.get("course"), review: asked.get("review") };
 
   async function upload(id: string, part: number, onPart: (bytes: number) => void) {
     const etags: Record<Kind, string[]> = { dvr: [], outside: [] };
@@ -132,13 +133,7 @@ export function start(root: HTMLElement) {
   }
 
   // ---- a program that asks to upload for this person (?allow=CODE)
-  const allowBox = (on: boolean) => { $("allow").hidden = !on; if (!on) { const u = new URL(location.href); u.searchParams.delete("allow"); history.replaceState(null, "", u); } };
-  $("allow-code").textContent = wanted.allow ?? ""; $("allow-no").onclick = () => { allowBox(false); $("say").textContent = T.refused; };
-  $("allow-yes").onclick = async () => {
-    const b = $<HTMLButtonElement>("allow-yes"); b.disabled = true;
-    try { await api(`device/${encodeURIComponent(wanted.allow!)}`, { method: "POST" }); allowBox(false); $("say").textContent = T.allowed; } catch (e) { console.error(e); if (e instanceof Failed && e.code === "device") allowBox(false); $("say").textContent = errorText(e); }
-    b.disabled = false;
-  };
+  const box = allowing(T, (t) => ($("say").textContent = t), (code) => errorText(new Failed(code, 400)));
 
   // ---- the instructions for an agent. Only the second button makes a key
   const copyText = async (withKey: boolean) => {
@@ -192,12 +187,12 @@ export function start(root: HTMLElement) {
   }
   async function me() {
     const { user } = await api<{ user: { id: string; name: string; avatar?: string | null } | null }>("me");
-    $("out").hidden = !!user; $("in").hidden = !user; form.inert = !user; $("keyrow").hidden = !user; if (wanted.allow && !user && !$("say").textContent) $("say").textContent = T.allowLogin; $("none").hidden = false; $("mine").replaceChildren();
+    $("out").hidden = !!user; $("in").hidden = !user; form.inert = !user; $("keyrow").hidden = !user; if (box.code && !user && !$("say").textContent) $("say").textContent = T.allowLogin; $("none").hidden = false; $("mine").replaceChildren();
     if (!user) return;
     $("who").textContent = user.name;
     $<HTMLImageElement>("face").src = "https://cdn.discordapp.com/" + (user.avatar ? `avatars/${user.id}/${user.avatar}.png?size=96` : `embed/avatars/${Number((BigInt(user.id) >> 22n) % 6n)}.png`);
     const b = form.elements.namedItem("builder") as HTMLInputElement; b.value ||= user.name;
-    if (wanted.allow) $("allow").hidden = false;
+    box.show();
     await list();
     if (wanted.review && !looking) await look(wanted.review).catch((e) => { if (e instanceof Failed && e.code === "other") throw e; $("say").textContent = errorText(e); });
   }
