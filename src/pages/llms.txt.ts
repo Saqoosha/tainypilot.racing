@@ -30,6 +30,7 @@ Read only, no key, JSON. Any website may call it. Please keep an answer for a mi
 
 - [tAInyPilot](${at("/index.md")}): the project, how the AI system flies, what it cannot do yet
 - [Time attack](${at("/time-attack/index.md")}): how to take part, who measures, state of the beta
+- [Clock](${at("/time-attack/clock/index.md")}): optional, to film in the view from outside; changes between white and black every second
 - [Videos](${at("/time-attack/videos/index.md")}): who sees what is sent and how it is deleted
 - [Source of this website](${LINKS.source}), without the AI system
 

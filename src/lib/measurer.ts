@@ -47,7 +47,7 @@ Talk to me in ${b.language}. Write the measurement in English.
 
 5. Check what a person would check, by looking:
    - gates: in every lap that counts, every opening is flown, in the order of course.json. Line up the two videos first, for example by the first pass, or by the takeoff if it can be seen; S is the side the drone enters first. Then go through one lap pass by pass and write the frame of each pass into "passes"; the program refuses a lap with too few or too many. Compare the other laps with it, a picture every few frames. One camera does not show depth, so use both videos; if an opening stays doubtful, say which one in notes.
-   - uncut: no cut and no change of speed (jumps in the picture, in frames.csv, in a timer on the screen)
+   - uncut: no cut and no change of speed (jumps in the picture, in frames.csv, in a timer on the screen). If a screen in the view from outside changes between white and black, it is the site's clock: once every second, three short blinks every ten. Compare it with the time stamps of that video
    - autonomous: the view from outside shows a drone flying this course. Nobody can prove from a video that no human flew; answer with "pilot" only if you see it.
    - size: the obstacle fits the rule in course.json as far as one can see, for example against the drone or the pipes. "true" means that nothing speaks against it
 

@@ -146,7 +146,7 @@ const T = {
       <Panel n={4} id="outview" title={L("View from outside", "外から撮った映像")} sub={L("アウトサイド", "OUTSIDE")} flush>
         <video id="outvideo" controls playsinline muted preload="metadata" aria-label={L("View from outside", "外から撮った映像")}></video>
         <p class="pad" id="outno" hidden>{L("This browser cannot play this video.", "このブラウザでは、この動画を再生できません。")} <a id="outget" href="#" download>{L("Download it", "ダウンロードする")}</a></p>
-        <p class="cap">{L("Check here that a drone flies this course, and that the course looks like the drawing. This video has its own clock: it does not move with the one above.", "ここで、機体がこのコースを飛んでいるか、コースが図のとおりに見えるかを確かめます。この動画の時刻は、上の動画とは別です。一緒には動きません。")}</p>
+        <p class="cap">{L("Check here that a drone flies this course, and that the course looks like the drawing. This video has its own clock: it does not move with the one above. If a screen in it changes between white and black, that is our clock: it changes once a second of real time, and blinks every ten.", "ここで、機体がこのコースを飛んでいるか、コースが図のとおりに見えるかを確かめます。この動画の時刻は、上の動画とは別です。一緒には動きません。白と黒が入れ替わる画面が映っていたら、それは時計です。実際の1秒ごとに入れ替わり、10秒ごとに点滅します。")}</p>
       </Panel>
       <Panel n={5} id="order" title={L("Flying order", "通過の順番")} sub={L("オーダー", "ORDER")} flush>
         {courses.map((c) => <div data-course={c.id} hidden><Figure lang={lang} course={c} /></div>)}

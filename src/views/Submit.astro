@@ -52,7 +52,7 @@ const picks: ["computer" | "sensors" | "knows", string, string][] = [
 ];
 const files: [string, string, string][] = [
   ["dvr", L("The drone's own picture (DVR)", "機体のカメラ映像(DVR)"), L("The original recording, uncut, from takeoff to landing. The laps are measured in this one.", "離陸から着陸まで、編集していない元の録画です。タイムはこの動画で測ります。")],
-  ["outside", L("The view from outside", "外から撮った映像"), L("It shows the drone flying the course. A phone on a stand is enough.", "コースを飛ぶ機体が映っている動画です。スマホを置いて撮ったものでかまいません。")],
+  ["outside", L("The view from outside", "外から撮った映像"), L("It shows the drone flying the course. A phone on a stand is enough. If our clock is in the picture, others can check that it runs at real speed.", "コースを飛ぶ機体が映っている動画です。スマホを置いて撮ったものでかまいません。時計のページを映しておくと、等速だと確かめてもらえます。")],
 ];
 ---
 <Base lang={lang} page="/time-attack/submit/" title={L("Send a flight | tAInyPilot time attack", "フライトを送る | tAInyPilot タイムアタック")} description={L("Send the videos of your autonomous flight to the time attack.", "自律飛行の動画を、タイムアタックに送ります。")}>

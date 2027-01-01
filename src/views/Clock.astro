@@ -1,0 +1,50 @@
+---
+// A clock to be filmed beside the course. A phone is a few dots in the view from outside, so the whole screen changes every second between white and black, and blinks every ten. It faces the camera and not the course: a drone that looks for joints or gates should not see it.
+// It shows when a recording runs at another speed: a recorder's mistake, or a simple trick. Against somebody who films a false clock it is no proof, and the page says so.
+import Base from "../layouts/Base.astro";
+import Panel from "../components/Panel.astro";
+import { path, pick, type Lang } from "../i18n/lang";
+interface Props { lang: Lang }
+const { lang } = Astro.props, L = pick(lang);
+const steps: [string, string, string][] = [
+  ["yellow", L("Start it", "始める"), L("Open this page on a phone or a tablet, press the button and turn the brightness up. It stays awake by itself. Touch the screen to end it.", "スマホかタブレットでこのページを開き、ボタンを押して、画面を明るくします。自動で消えることはありません。画面に触ると終わります。")],
+  ["cyan", L("Put it near the camera", "カメラの近くに置く"), L("Between the camera that films from outside and the course, about a metre from the camera, at the edge of its picture. The screen faces the camera, the back faces the course. So it is large in the video, and the drone does not see it: a light that changes could disturb an AI that flies by its camera.", "外から撮るカメラとコースの間、カメラから 1 m くらいの、画面の端に映る場所に置きます。画面はカメラに、背中はコースに向けます。こうすると動画に大きく映り、機体からは見えません。点滅する光は、カメラで飛ぶ AI のじゃまになることがあるからです。")],
+  ["green", L("Film as usual", "いつもどおり撮る"), L("Every second the screen changes between white and black, and every ten seconds it blinks. That can be seen even when the screen is small and blurred. It has to be in the picture during the whole flight.", "画面は、1秒ごとに白と黒が入れ替わり、10秒ごとに速く点滅します。小さく写っていても、ぼけていても見分けられます。飛行中は、ずっと映るようにしてください。")],
+];
+---
+<Base lang={lang} page="/time-attack/clock/" title={L("Clock for the view from outside | tAInyPilot", "外の映像に映す時計 | tAInyPilot")} description={L("A clock for the view from outside: the whole screen changes every second, so it can be read even when it is small and blurred.", "外から撮る映像に映す時計です。画面全体が1秒ごとに変わるので、小さくぼけて写っても読めます。")}>
+  <div class="grid">
+    <section class="panel lead w5">
+      <div class="body">
+        <p class="l"><a href={path(lang, "/time-attack/")}>{L("Time attack", "タイムアタック")}</a></p>
+        <h1>{L("Clock", "時計")}</h1>
+        <p>{L("Let it be seen in the view from outside. Then everybody can check that your video runs at real speed.", "外から撮る映像に映します。動画が等速だと、誰でも確かめられます。")}</p>
+        <p class="acts"><button class="btn yellow" id="clockgo">{L("Start the clock", "時計を始める")}</button></p>
+        <p>{L("It is optional. It finds recordings that run at another speed, by mistake or by a simple trick. It is no proof against somebody who makes a false clock.", "使うかどうかは自由です。録画の不具合や簡単な細工で、動画の速さが変わっていれば見つかります。偽の時計を作る人までは防げません。")}</p>
+      </div>
+    </section>
+    <Panel n={1} id="use" title={L("How to use it", "使いかた")} sub={L("クロック", "CLOCK")} class="w7" flush livery>
+      <ol class="steps">{steps.map(([c, t, x], i) => <li><b class={c} aria-hidden="true">{i + 1}</b><div><h3>{t}</h3><p>{x}</p></div></li>)}</ol>
+    </Panel>
+  </div>
+  <div id="clock" hidden role="timer" aria-live="off"><b></b><span>tainypilot.racing</span></div>
+</Base>
+<style is:global>
+  #clock { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; cursor: pointer; background: #fff; color: #000; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  #clock[hidden] { display: none; } #clock.black { background: #000; color: #fff; }
+  #clock b { font: 900 min(24vw, 50vh)/1 var(--body); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; } #clock span { position: absolute; bottom: 1.2rem; font: 400 0.875rem/1 var(--mono); }
+</style>
+<script>
+  import { white } from "../lib/clock";
+  const box = document.getElementById("clock")!, digits = box.querySelector("b")!; let run = 0, lock: { release(): Promise<void> } | undefined;
+  // Starts from nothing at the button, on a clock that nobody can set while it runs.
+  const stay = async () => { try { lock = await (navigator as unknown as { wakeLock?: { request(k: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen"); } catch (e) { console.warn(e); } };
+  document.getElementById("clockgo")!.onclick = () => {
+    const t0 = performance.now(); let last = -1; box.hidden = false; document.documentElement.requestFullscreen?.().catch(() => {}); stay();
+    const tick = () => { const t = (performance.now() - t0) / 1000, s = Math.floor(t); box.classList.toggle("black", !white(t)); if (s !== last) { last = s; digits.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; } run = requestAnimationFrame(tick); };
+    tick();
+  };
+  box.onclick = () => { cancelAnimationFrame(run); box.hidden = true; lock?.release().catch(() => {}); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  // The lock is lost when the phone shows something else for a moment.
+  document.addEventListener("visibilitychange", () => { if (!box.hidden && document.visibilityState === "visible") stay(); });
+</script>
