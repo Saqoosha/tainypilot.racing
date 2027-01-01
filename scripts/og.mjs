@@ -1,0 +1,17 @@
+// The pictures that a link shows in a chat: public/media/og-*.jpg, 1200 x 630. Run by hand after "npm run build" when a text changes: node scripts/og.mjs (needs puppeteer-core from worker/ and Chrome).
+// og-lap.jpg is one real lap of CUBE 3, every few frames of the view from outside laid into one picture.
+import { createRequire } from "node:module"; import fs from "node:fs"; import http from "node:http"; import path from "node:path";
+const root = new URL("..", import.meta.url).pathname, puppeteer = createRequire(root + "worker/test/")("puppeteer-core");
+const TYPE = { ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".jpg": "image/jpeg" }, PICTURE = new URL("og-lap.jpg", import.meta.url);
+const css = fs.readFileSync(root + "dist/time-attack/index.html", "utf8").match(/<link rel="stylesheet"[^>]*>/g)?.join("") ?? "", inline = fs.readFileSync(root + "dist/time-attack/index.html", "utf8").match(/<style[^>]*>[\s\S]*?<\/style>/g)?.join("") ?? "";
+const TEXT = {
+  "time-attack": { en: ["Time attack", "No human pilot.<br>Build the cube,<br>send your time."], ja: ["タイムアタック", "操縦するのは AI。<br>キューブを作って、<br>タイムを競う。"] },
+  home: { en: ["A 65 <i>mm</i> drone", "It races by itself.<br>No human pilot."], ja: ["65 <i>mm</i> のドローン", "AI が自分で<br>コースを飛ぶ。"] },
+};
+const page = (lang, [head, text]) => `<!doctype html><html lang="${lang}"><meta charset="utf-8">${css}${inline}<style>
+body { margin: 0; width: 1200px; height: 630px; display: grid; grid-template-columns: 430px 1fr; background: var(--card); overflow: hidden; } .t { padding: 44px 30px 38px 44px; display: flex; flex-direction: column; border-right: 6px solid var(--ink); } .t img { width: 270px; margin: 0 0 0 -6px; }
+h1 { font: 900 ${lang === "en" ? 66 : head.length > 8 ? 46 : 58}px/1 var(--body); letter-spacing: -0.03em; margin: auto 0 22px; color: var(--ink); } i { font-style: normal; text-transform: none; } p { font: 800 ${lang === "ja" ? 32 : 36}px/1.35 var(--body); margin: 0 0 auto; color: var(--ink); } .bar { height: 30px; background: linear-gradient(var(--red) 0 33%, var(--yellow) 33% 67%, var(--cyan) 67%); }
+.p { background: url(/og-lap.jpg) center / cover; }</style><div class="t"><img src="/tainypilot-wordmark.svg"><h1>${head}</h1><p>${text}</p><div class="bar"></div></div><div class="p"></div></html>`;
+const server = http.createServer((q, r) => { const u = new URL(q.url, "http://x"), m = /^\/og\/(.+)\/(en|ja)$/.exec(u.pathname); if (m) { r.setHeader("content-type", "text/html; charset=utf-8"); return r.end(page(m[2], TEXT[m[1]][m[2]])); } const f = u.pathname === "/og-lap.jpg" ? PICTURE : path.join(root, "dist", path.normalize(u.pathname)); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader("content-type", TYPE[path.extname(u.pathname)] ?? "application/octet-stream"); fs.createReadStream(f).pipe(r); }).listen(0, "127.0.0.1");
+await new Promise((z) => server.once("listening", z)); const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
+try { const pg = await br.newPage(); await pg.setViewport({ width: 1200, height: 630 }); for (const k of Object.keys(TEXT)) for (const l of ["en", "ja"]) { await pg.goto(`http://127.0.0.1:${server.address().port}/og/${k}/${l}`, { waitUntil: "networkidle0" }); await pg.evaluate(() => document.fonts.ready); await pg.screenshot({ path: `${root}public/media/og-${k}-${l}.jpg`, type: "jpeg", quality: 86 }); } } finally { await br.close(); server.close(); }

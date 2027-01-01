@@ -15,6 +15,8 @@ const nav: [string, string][] = [
   ["/time-attack/", L("Time attack", "タイムアタック")],
 ];
 const real = page !== "/404/", attack = page.startsWith("/time-attack/");
+// Made by scripts/og.mjs.
+const picture = new URL(`/media/og-${attack ? "time-attack" : "home"}-${lang}.jpg`, Astro.site).href;
 ---
 <!doctype html>
 <html lang={lang}>
@@ -36,6 +38,13 @@ const real = page !== "/404/", attack = page.startsWith("/time-attack/");
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="tAInyPilot" />
+    {real && <meta property="og:url" content={url(lang)} />}
+    <meta property="og:image" content={picture} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={L("One lap of a small drone through a cube of pipes, every moment of it in one photo.", "パイプのキューブを通る小さなドローンの1周を、1枚の写真に重ねたもの。")} />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <a class="skip" href="#main">{L("Skip to the content", "本文へ")}</a>
