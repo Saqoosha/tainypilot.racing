@@ -20,7 +20,8 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
     return r;
   }
   async function send(path: string, body: object) {
-    const r = await fetch(`/api/entries/${e!.id}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), b = await r.json().catch(() => ({}));
+    const keys = [...$("review").querySelectorAll<HTMLButtonElement>("#sendtime, #sendno, #takeoffgo")]; keys.forEach((b) => (b.disabled = true)); note(T.sending);
+    const r = await fetch(`/api/entries/${e!.id}/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => new Response("{}", { status: 503 })), b = await r.json().catch(() => ({})); keys.forEach((b) => (b.disabled = false)); ready();
     if (!r.ok) return note(T.sendErrors[b.error] ?? T.sendErrors.other);
     note(path === "measure" ? T.thanks : ""); await load(e!.id);
   }

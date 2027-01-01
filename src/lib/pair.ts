@@ -10,7 +10,7 @@ export function pair(root: HTMLElement, T: Record<string, string>, now: () => nu
   out.addEventListener("seeked", () => { if (want !== null) seek(want); });
   const draw = () => {
     root.classList.toggle("sidebyside", side); $("pairbar").hidden = $("outbar").hidden = !side; $("pairup").setAttribute("aria-pressed", String(side)); out.controls = !side; if (side) $("slot").append(out); else home.insertBefore(out, before);
-    $("link").setAttribute("aria-pressed", String(off !== null)); $("link").textContent = off === null ? T.link : T.unlink; $("linksay").textContent = off === null ? T.linkHow : T.linked; $("pairbar").classList.toggle("linked", off !== null); changed(side); at();
+    $("link").setAttribute("aria-pressed", String(off !== null)); $("link").textContent = off === null ? T.link : T.unlink; $("linksay").textContent = off === null ? T.linkHow : T.linked; $("pairbar").classList.toggle("linked", off !== null); if (off === null) $("pairbar").classList.remove("edit"); $("pairedit").hidden = off === null; changed(side); at();
   };
   const at = () => { const t = out.currentTime || 0; $("outsec").textContent = `${t.toFixed(2)} s`; bar.max = String(out.duration || 0); if (want === null) bar.value = String(t); };
   for (const e of ["timeupdate", "seeked", "durationchange"]) out.addEventListener(e, at);
@@ -22,6 +22,7 @@ export function pair(root: HTMLElement, T: Record<string, string>, now: () => nu
   // As on the drone's picture: ten pixels are a sixtieth of a second.
   out.addEventListener("wheel", (e) => { if (!side || e.ctrlKey || e.metaKey) return; e.preventDefault(); const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1); if (off !== null) { const t = now(); if (t !== null) lead(t + d / 600); } else move((want ?? out.currentTime) + d / 600); }, { passive: false });
   $("pairup").onclick = () => { side = !side; out.pause(); if (!side) off = null; draw(); };
+  $("pairedit").onclick = () => { $("pairedit").setAttribute("aria-expanded", String($("pairbar").classList.toggle("edit"))); };
   // On a slow line the video may still be on its way to where the person has put it: `want` counts then.
   $("link").onclick = () => { const t = now(); pause(); out.pause(); off = off === null && t !== null ? (want ?? out.currentTime) - t : null; draw(); };
   // Before the link these move the outside video to the same moment; afterwards they correct the link.

@@ -452,16 +452,18 @@ async function measure(request: Request, env: Env, me: Session, e: Entry, byAi =
   return await weigh(env, e, (rows, v) => `<@${me.id}>${byAi ? ", with an AI," : ""} ${rows.find((r) => r.user_id === me.id)?.checked ? "checked the marks of" : "measured"} this flight (${rows.length} of ${v.state === "open" ? v.need : rows.length}).`);
 }
 /**
- * Somebody takes their own measurement back, because their AI was not done or it was the wrong button. Only while the flight is open, when they have seen no numbers,
+ * Somebody takes their own measurement back, because their AI was not done or it was the wrong button. Only before it is settled, when they have seen no numbers,
  * and once for each flight, so that nobody can try until it fits. The thread says so. Who has looked at the marks of another stays one who checks.
  */
 async function takeBack(env: Env, me: Session, e: Entry) {
   const now = Date.now(), own = (t: string) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ? AND user_id = ? AND EXISTS (SELECT 1 FROM taken WHERE entry = ? AND user_id = ? AND created = ?)`).bind(e.id, me.id, e.id, me.id, now);
   const [done] = await env.DB.batch([
-    env.DB.prepare(`INSERT INTO taken (entry, user_id, created) SELECT entry, user_id, ? FROM measurements WHERE entry = ? AND user_id = ? AND EXISTS (SELECT 1 FROM entries WHERE id = ? AND status IN ${SQL_OPEN}) ON CONFLICT DO NOTHING`).bind(now, e.id, me.id, e.id),
+    env.DB.prepare(`INSERT INTO taken (entry, user_id, created) SELECT entry, user_id, ? FROM measurements WHERE entry = ? AND user_id = ? AND EXISTS (SELECT 1 FROM entries WHERE id = ? AND status IN ('waiting', 'measuring', 'check')) ON CONFLICT DO NOTHING`).bind(now, e.id, me.id, e.id),
     own("measurements"), own("reports"), own("devices"), // the program that sent it must not send again without a new yes
+    // Three could not settle it: nobody but the organiser has seen numbers then. It is open again.
+    env.DB.prepare("UPDATE entries SET status = 'measuring' WHERE id = ? AND status = 'check' AND EXISTS (SELECT 1 FROM taken WHERE entry = ? AND user_id = ? AND created = ?)").bind(e.id, e.id, me.id, now),
   ]);
-  if (!done.meta.changes) throw new Stop(409, !OPEN.includes((await entryOf(env, e.id))!.status) ? "closed" : (await measuredOf(env, e.id)).some((x) => x.user_id === me.id) ? "once" : "none");
+  if (!done.meta.changes) throw new Stop(409, !([...OPEN, "check"] as Status[]).includes((await entryOf(env, e.id))!.status) ? "closed" : (await measuredOf(env, e.id)).some((x) => x.user_id === me.id) ? "once" : "none");
   return await weigh(env, e, (rows, v) => `<@${me.id}> took their measurement back (${rows.length} of ${v.state === "open" ? v.need : rows.length}).`);
 }
 /** What the measurements say now: writes it down, and tells it after `line`, which says what has just happened. */
@@ -531,7 +533,7 @@ async function toMeasure(env: Env, me: Session) {
 async function one(env: Env, me: Session, e: Entry) {
   const m = await measuredOf(env, e.id), owner = me.id === env.DISCORD_OWNER_ID, mine = e.user_id === me.id, measured = m.some((x) => x.user_id === me.id);
   // Until the flight is settled nobody sees numbers, also not the organiser, who may want to measure it too.
-  const back = OPEN.includes(e.status) && measured && !(await env.DB.prepare("SELECT 1 FROM taken WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first());
+  const back = (OPEN.includes(e.status) || e.status === "check") && measured && !(await env.DB.prepare("SELECT 1 FROM taken WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first());
   const open = OPEN.includes(e.status), rows = m.map((x) => ({ user: x.user_id, name: x.user_name, by_ai: !!x.ai, checked: !!x.checked, ...(open || (e.status === "check" && !owner) ? {} : { times: JSON.parse(x.times), no: x.no, ai: x.ai, method: x.method, notes: x.notes }) }));
   // Discord may be down. Then the page lets people try, and the check at sending decides.
   const may = open && !mine && !measured && (await mayMeasure(env, me).catch((x) => (console.error(x), true)));

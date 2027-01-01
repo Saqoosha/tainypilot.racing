@@ -20,12 +20,16 @@ export function start(root: HTMLElement) {
   let small: ((tell: (percent: number) => void) => Promise<Float32Array | null>) | undefined, looks: Float32Array | null = null, maybe: number[] = [], searching = false;
   const cache = new Map<number, ImageBitmap>(), sent = review(T, () => ({ marks, step }), (m) => take(m));
   const s3 = (t: number) => t.toFixed(3);
+  /** One step back: everything that changes a mark keeps what was there before. */
+  let past: { marks: Shot[]; opens: (Pass & { i: number })[] }[] = [], aligned = false;
+  const keepPast = () => { past.push({ marks: marks.map((m) => ({ ...m })), opens: [...opens] }); if (past.length > 60) past.shift(); $("undo").hidden = false; };
+  function undo() { const p = past.pop(); $("undo").hidden = !past.length; if (!p) return; const i = ref?.i; marks = p.marks; opens = p.opens; ref = marks.find((m) => m.i === i); list(); label(); flash("↶", T.undone); }
   /** Marks at the openings, for a flight whose course is known. Only to look at. */
   let opens: (Pass & { i: number })[] = [], order: string[] = []; const openers = [...$("gates").querySelectorAll<HTMLButtonElement>("[data-open]")];
   function openAt(o: string) {
     if (!order.includes(o) || shown < 0 || !times.length) return;
     if (shown !== at) return; // still decoding. While it plays both are the same
-    const old = opens.find((p) => p.i === shown && p.o === o); opens = old ? opens.filter((p) => p !== old) : [...opens, { o, t: times[shown], i: shown }].sort((a, b) => a.i - b.i);
+    keepPast(); const old = opens.find((p) => p.i === shown && p.o === o); opens = old ? opens.filter((p) => p !== old) : [...opens, { o, t: times[shown], i: shown }].sort((a, b) => a.i - b.i);
     if (starts()) list(); else gates(); label();
     const first = lapStarts(opens, order), from = first.filter((p) => p.i <= shown).at(-1), lap = from && !old && from.i === shown ? marks.findIndex((m) => Math.abs(m.t - from.t) <= 0.3) : -1;
     flash(o, old ? T.takenOff : lap === 0 ? T.start : lap > 0 ? `${T.lap} ${lap}: ≈ ${(marks[lap].t - marks[lap - 1].t).toFixed(2)} s` : from ? `${opens.filter((p) => p.i >= from.i && p.i <= shown).length} / ${order.length}` : "", openers.find((b) => b.dataset.open === o)?.className, !!old);
@@ -35,7 +39,7 @@ export function start(root: HTMLElement) {
   function starts() {
     if (sent.checking) return false;
     const s = lapStarts(opens, order), n = marks.length; marks = marks.filter((m) => !m.rough || s.some((p) => p.i === m.i)); let change = marks.length !== n;
-    const p = s.find((p) => p.i === shown); if (p && marks.every((m) => Math.abs(m.t - p.t) > 0.3)) { add(shown, view).rough = true; change = true; }
+    const p = s.find((p) => p.i === shown); if (p && marks.every((m) => Math.abs(m.t - p.t) > 0.3)) { add(shown, view).rough = true; aligned = false; change = true; }
     return change;
   }
   /** What was just marked, large on the picture for a moment: nobody has to look away from the video. */
@@ -62,12 +66,12 @@ export function start(root: HTMLElement) {
   /** Lap starts that have no lap mark near them yet. */
   const unmarked = () => lapStarts(opens, order).filter((p) => marks.every((m) => Math.abs(m.t - p.t) > 0.3));
   $("makelaps").onclick = async () => {
-    const id = opened, p = unmarked(); let n = 0; if (!sink || !p.length) return; stop();
+    const id = opened, p = unmarked(); let n = 0; if (!sink || !p.length) return; stop(); keepPast(); aligned = false;
     try { for await (const w of sink.canvasesAtTimestamps(p.map((x) => x.t))) { if (id !== opened) return; const i = p[n++].i; if (w && !marks.some((m) => m.i === i)) add(i, w.canvas).rough = true; } list(); } catch (e) { if (id === opened) { console.error(e); say(T.broken); } }
   };
   /** The lap mark beside the frame on screen, to put it right after marking while the video plays. */
   const beside1 = () => { const k = marks.reduce((b, m, i) => (b < 0 || Math.abs(m.t - times[shown]) < Math.abs(marks[b].t - times[shown]) ? i : b), -1); return k >= 0 && marks[k].i !== shown && Math.abs(marks[k].t - times[shown]) < 0.5 ? k : -1; };
-  $("movemark").onclick = () => { const k = beside1(); if (k < 0 || shown !== at) return; stop(); const old = marks[k]; marks.splice(k, 1); const m = add(shown, view); m.counts = old.counts; if (ref === old) ref = m; list(); label(); };
+  $("movemark").onclick = () => { const k = beside1(); if (k < 0 || shown !== at) return; stop(); keepPast(); const old = marks[k]; marks.splice(k, 1); const m = add(shown, view); m.counts = old.counts; if (ref === old) ref = m; list(); label(); flash("M", T.moved.replace("{n}", String(marks.indexOf(m) + 1)), "yellow"); };
 
   const clear = () => { for (const b of cache.values()) b.close(); cache.clear(); };
   /** Index of the frame that is on screen at time t. */
@@ -157,7 +161,7 @@ export function start(root: HTMLElement) {
   function mark() {
     if (shown < 0 || !times.length) return;
     if (shown !== at || marks.some((m) => m.i === shown)) return;
-    // Beside a mark that came from G this is the exact frame of the same pass.
+    keepPast(); // Beside a mark that came from G this is the exact frame of the same pass.
     const near = marks.find((m) => m.rough && Math.abs(m.t - times[shown]) < 0.3); marks = marks.filter((m) => m !== near);
     const m = add(shown, view); if (near) m.counts = near.counts; if (near && ref === near) ref = m; list(); flash("M", T.markN.replace("{n}", String(marks.indexOf(m) + 1)), "yellow");
   }
@@ -168,7 +172,7 @@ export function start(root: HTMLElement) {
   }
   /** The marks of another, to be checked: they replace what is there. */
   async function take(m: Mark[]) {
-    const id = opened; stop(); marks = []; ref = undefined; maybe = []; $("pairs").textContent = T.loadingMarks; root.classList.add("hide-times");
+    const id = opened; stop(); marks = []; past = []; $("undo").hidden = true; ref = undefined; maybe = []; $("pairs").textContent = T.loadingMarks; root.classList.add("hide-times");
     const at = m.map((x) => indexAt(x.t)); let n = 0;
     for await (const w of sink!.canvasesAtTimestamps(at.map((i) => times[i]))) { if (id !== opened) return; const k = n++; if (w) add(at[k], w.canvas).counts = m[k].counts; }
     list(); await between(id);
@@ -209,7 +213,7 @@ export function start(root: HTMLElement) {
   }
   async function nudge(m: Shot, d: number) {
     const id = opened, i = m.i + d; if (!sink || i < 0 || i >= times.length || marks.some((x) => x.i === i)) return;
-    const w = await sink.getCanvas(times[i]); if (!w || id !== opened || !marks.includes(m)) return;
+    const w = await sink.getCanvas(times[i]); if (!w || id !== opened || !marks.includes(m)) return; keepPast();
     marks = marks.filter((x) => x !== m); const n = add(i, w.canvas); n.counts = m.counts; if (ref === m) ref = n; list();
   }
   /** Looks for the passes that look like the compared mark and marks them. Unsure places are only shown. */
@@ -219,7 +223,7 @@ export function start(root: HTMLElement) {
     const id = opened, rough = marks.some((m) => m.rough), from = rough && ref === marks[0] ? marks[marks.length >> 1] : ref; searching = true; stop(); auto(T.looking.replace("{p}", "0"));
     try {
       looks ??= await small!((p) => auto(T.looking.replace("{p}", String(p)))); if (id !== opened || !looks) return;
-      const r = passes(looks, times, from.i, marks.filter((m) => m === from || !m.rough).map((m) => m.i)); let n = 0;
+      const r = passes(looks, times, from.i, marks.filter((m) => m === from || !m.rough).map((m) => m.i)); let n = 0; keepPast(); aligned = true;
       for await (const w of sink.canvasesAtTimestamps(r.sure.map((i) => times[i]))) { if (id !== opened) return; const i = r.sure[n++], near = marks.filter((m) => m !== from && m.rough && Math.abs(m.t - times[i]) < 0.3).sort((a, b) => Math.abs(a.t - times[i]) - Math.abs(b.t - times[i]))[0]; if (!w) continue;
         if (near) { marks = marks.filter((m) => m !== near); add(i, w.canvas, true).counts = near.counts; } else if (!marks.some((m) => m.i === i)) add(i, w.canvas, true); }
       if (r.sure.length) { from.rough = false; ref = from; }
@@ -242,7 +246,8 @@ export function start(root: HTMLElement) {
     maybe = maybe.filter((i) => marks.every((m) => Math.abs(m.t - times[i]) > 0.25)); $("maybebox").hidden = !maybe.length;
     $("maybe").replaceChildren(...maybe.map((i) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = `${s3(times[i] - times[0])} s`; b.onclick = () => { stop(); go(i); }; return b; }));
     const laps = lapsOf(marks), rows = best(), rough = marks.filter((m) => m.rough).length, full = rows.some((b) => b.n === 3); $("needthree").textContent = full ? T.needAlign : T.needThree; sent.three = full && !rough;
-    $("roughbox").hidden = !rough; $("roughn").textContent = T.roughN.replace("{n}", String(rough));
+    roughs(rough);
+    $("looked").hidden = !full || !rough;
     const odd = rough ? [] : oddLaps(marks); $("odd").hidden = !odd.length; $("odd").textContent = [...odd.map((x) => (x.short ? T.tooShort : T.tooLong).replace("{n}", String(x.lap))), T.oddHow].join(" ");
     $("empty").hidden = laps.length > 0; $("copyrow").hidden = $("exact").hidden = !laps.length;
     $("best").replaceChildren(...rows.map((b) => {
@@ -255,15 +260,26 @@ export function start(root: HTMLElement) {
       const b = document.createElement("b"); b.textContent = k ? `${T.lap} ${k}${sent.checking ? "" : `: ${s3(laps[k - 1].time)} s`}` : T.start; if (k && !m.counts) b.className = "off"; p.append(b); const far = odd.find((x) => x.lap === k); if (far) { const s = document.createElement("span"); s.className = "far"; s.textContent = far.short ? T.short : T.long; p.append(" ", s); }
       q.className = "note"; q.textContent = `${s3(m.t - times[0])} s, ${T.frame} ${m.i + 1}${m.found ? `, ${T.byProgram}` : ""}`; if (m.rough) { const s = document.createElement("span"); s.className = "far"; s.textContent = T.rough; p.append(" ", s); }
       box.append(p, q);
-      if (k) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = m.counts; c.onchange = () => { m.counts = c.checked; list(); }; l.append(c, T.counts); box.append(l); }
-      del.className = "del"; del.textContent = T.remove; del.onclick = () => { marks = marks.filter((x) => x !== m); list(); };
+      if (k) { const l = document.createElement("label"), c = document.createElement("input"); c.type = "checkbox"; c.checked = m.counts; c.onchange = () => { keepPast(); m.counts = c.checked; list(); }; l.append(c, T.counts); box.append(l); }
+      del.className = "del"; del.textContent = T.remove; del.onclick = () => { keepPast(); marks = marks.filter((x) => x !== m); list(); };
       const there = document.createElement("button"); there.className = "del"; there.textContent = T.goThere; there.onclick = () => { stop(); go(m.i); }; box.append(there, del);
       const fine = document.createElement("div"); fine.className = "fine"; for (const d of [-1, 1]) { const x = document.createElement("button"); x.type = "button"; x.className = "btn"; x.textContent = d < 0 ? "−1" : "+1"; x.setAttribute("aria-label", `${T.markN.replace("{n}", String(k + 1))}: ${x.textContent}`); x.onclick = () => nudge(m, d); fine.append(x); }
-      if (m.rough) { const x = document.createElement("button"); x.type = "button"; x.className = "btn"; x.textContent = T.isRight; x.onclick = () => { m.rough = false; list(); }; fine.append(x); } box.append(fine);
+      if (m.rough) { const x = document.createElement("button"); x.type = "button"; x.className = "btn"; x.textContent = T.isRight; x.onclick = () => { keepPast(); m.rough = false; list(); }; fine.append(x); } box.append(fine);
       li.append(shot, box); li.classList.toggle("now", m.i === shown); return li;
     }));
     $("ticks").replaceChildren(...marks.map((m) => { const i = document.createElement("i"); i.style.left = `${(100 * m.i) / Math.max(1, times.length - 1)}%`; return i; }));
     $("exact").textContent = T.exact.replace("{ms}", (step * 1000).toFixed(1));
+  }
+  /** Marks from G that still need an eye. After lining up only those are left whose view is different: they are shown beside the one that the others were lined up with. */
+  function roughs(n: number) {
+    $("roughbox").hidden = !n; $("roughbox").classList.toggle("calm", aligned); $("alignrow").hidden = aligned; $("roughn").textContent = (aligned ? T.roughLeft : T.roughN).replace("{n}", String(n)); $("roughlist").hidden = !aligned;
+    const card = (m: Shot, own: boolean) => {
+      const li = document.createElement("li"), pic = document.createElement("button"), c = document.createElement("canvas"), row = document.createElement("div"), b = document.createElement("b"), k = marks.indexOf(m); c.width = m.pic.width; c.height = m.pic.height; c.getContext("2d")!.drawImage(m.pic, 0, 0);
+      pic.type = "button"; pic.className = "pic"; pic.append(c); pic.onclick = () => { stop(); go(m.i); }; b.textContent = own ? k ? `${T.lap} ${k}` : T.start : T.model; pic.setAttribute("aria-label", b.textContent); row.append(b);
+      if (own) for (const [text, run] of [["−1", () => nudge(m, -1)], ["+1", () => nudge(m, 1)], [T.isRight, () => { keepPast(); m.rough = false; list(); }]] as [string, () => void][]) { const x = document.createElement("button"); x.type = "button"; x.className = "btn"; x.textContent = text; x.onclick = run; row.append(x); }
+      li.append(pic, row); return li;
+    };
+    $("roughlist").replaceChildren(...(aligned && n ? [...(ref && !ref.rough ? [card(ref, false)] : []), ...marks.filter((m) => m.rough).map((m) => card(m, true))] : []));
   }
   async function copy() {
     const laps = lapsOf(marks), out = [name, ...best().map((b) => `${b.name}: ${s3(b.time)} s (${T.lap} ${b.n > 1 ? `${b.from + 1}-${b.from + b.n}` : b.from + 1})`),
@@ -273,7 +289,7 @@ export function start(root: HTMLElement) {
   }
 
   async function open(title: string, source: () => Source) {
-    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; ref = undefined; small = undefined; looks = null; maybe = []; again = null; hints = []; root.classList.remove("hide-times"); searching = false; auto(""); at = 0; shown = -1; name = title;
+    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; past = []; aligned = false; $("undo").hidden = true; ref = undefined; small = undefined; looks = null; maybe = []; again = null; hints = []; root.classList.remove("hide-times"); searching = false; auto(""); at = 0; shown = -1; name = title;
     $("work").hidden = true; $("convert").hidden = true; say(T.reading);
     const fail = (t: string, convert = true) => { if (id === opened) { say(t); $("convert").hidden = !convert; } };
     try {
@@ -371,8 +387,9 @@ export function start(root: HTMLElement) {
     speed = +b.dataset.speed!; root.querySelectorAll("[data-speed]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     if (playing) { stop(); play(); }
   }));
-  $("play").onclick = play; $("mark").onclick = mark; $("auto").onclick = $("align").onclick = search; $("copy").onclick = copy;
+  $("play").onclick = play; $("mark").onclick = mark; $("auto").onclick = $("align").onclick = search; $("undo").onclick = undo; $("looked").onclick = () => { keepPast(); marks.forEach((m) => (m.rough = false)); list(); }; $("copy").onclick = copy;
   addEventListener("keydown", (e) => {
+    if (sink && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z" && past.length) { e.preventDefault(); return undo(); }
     if (!sink || e.metaKey || e.ctrlKey || e.altKey) return;
     // The other video and the figure have arrows and space of their own; letters always mark.
     const on = e.target as HTMLElement; if (on.closest("select") || (on.closest("#side, #cubeslot") && (e.key === " " || e.key.length > 1))) return;
