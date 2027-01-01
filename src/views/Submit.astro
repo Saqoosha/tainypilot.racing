@@ -4,6 +4,7 @@ import Base from "../layouts/Base.astro";
 import Panel from "../components/Panel.astro";
 import FlightLog from "../components/FlightLog.astro";
 import { courses, letters } from "../lib/courses";
+import { PARTS, TEXT_MAX } from "../lib/drone";
 import { PICKS } from "../lib/setup";
 import { LINKS, path, pick, type Lang } from "../i18n/lang";
 interface Props { lang: Lang }
@@ -27,6 +28,7 @@ const T = {
     login: L("The Discord login did not work. Please try again.", "Discord でログインできませんでした。もう一度お試しください。"),
     member: L("Please join our Discord server first, then log in again.", "先に Discord サーバーに参加してから、もう一度ログインしてください。"),
     size: L("A video may be at most 1 GB.", "動画は1本 1 GB までです。"), type: L("Please send MP4, MOV, TS, MKV or WebM.", "MP4、MOV、TS、MKV、WebM のどれかで送ってください。"),
+    parts: L("One of the drone's parts is not right. Please check the numbers.", "機体の構成に正しくない項目があります。数字を確認してください。"),
     flown: L("The date is not right.", "日付が正しくありません。"), claimed: L("The time is not right.", "タイムが正しくありません。"),
     closed: L("This flight was sent already.", "このフライトは、もう送ってあります。"), "not-found": L("There is no such flight for this account. It may have been deleted, or your agent used the key of another account.", "このアカウントには、該当するフライトがありません。削除されたか、別のアカウントのキーで送られています。"),
     pick: L("Please pick at least one.", "1つ以上選んでください。"),
@@ -89,6 +91,9 @@ const files: [string, string, string][] = [
           {PICKS[n].map(([en, ja]) => <label class="tick"><input type={n === "computer" ? "radio" : "checkbox"} name={n} value={en} required={n === "computer"} /><span>{L(en, ja)}</span></label>)}
           <input name={`${n}-note`} maxlength="50" placeholder={note} aria-label={`${t}: ${note}`} />
         </fieldset>)}
+        <fieldset class="wide parts"><legend>{L("The drone's parts, as far as you know them (optional)", "機体の構成。わかる項目だけでかまいません(任意)")}</legend>
+          <div>{PARTS.map((p) => <label><span>{L(p.en, p.ja)}{p.unit && `${L(", ", "、")}${p.unit}`}</span><input name={`part-${p.key}`} placeholder={p.eg} {...(p.unit ? { type: "number", min: p.min, max: p.max, step: "any", inputmode: "decimal" } : { maxlength: TEXT_MAX })} /></label>)}</div>
+        </fieldset>
         {files.map(([n, t, hint]) => <label class="wide" data-file><span>{t}</span><input name={n} type="file" accept="video/*,.mkv,.ts" required aria-describedby={`h-${n}`} /><small id={`h-${n}`}>{hint}</small><small class="state" id={`s-${n}`} role="status"></small></label>)}
         <div class="wide" id="seen" hidden>
           {files.map(([n, t]) => <figure><figcaption>{t}</figcaption><video id={`r-${n}`} controls playsinline preload="metadata" aria-label={t}></video><small class="state" id={`rs-${n}`} role="status"></small></figure>)}
@@ -120,6 +125,7 @@ const files: [string, string, string][] = [
   form label > span, legend { font-weight: 800; }
   fieldset { display: grid; gap: 0.35rem; align-content: start; min-width: 0; margin: 0; padding: 0; border: 0; } legend { padding: 0; margin-bottom: 0.3rem; }
   form :is(input, select):not([type="checkbox"], [type="radio"]) { width: 100%; min-height: 2.9rem; font: 400 1rem/1.4 var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--ink); border-radius: 0; padding: 0.6rem 0.7rem; }
+  .parts > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.9rem 1.5rem; } .parts label > span { font-weight: 400 !important; font-size: 0.9375rem; }
   .tick small { display: block; margin-top: 0.2rem; }
   form small, .key small { display: block; line-height: 1.5; font-size: 0.875rem; } form small { color: var(--soft); }
   .state { color: var(--ink) !important; font-weight: 700; } .state:empty { display: none; }

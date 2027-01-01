@@ -4,6 +4,7 @@ import { instructions } from "./agent";
 import { showLog } from "./flightlog";
 import type { Log } from "./log";
 import { scrub } from "./scrub";
+import { PARTS, type Parts } from "./drone";
 import { PICKS, join, split } from "./setup";
 
 type Kind = "dvr" | "outside";
@@ -59,12 +60,12 @@ export function start(root: HTMLElement) {
   /** The drone is mostly the same as last time: name, drone and answers stay in this browser. */
   function recall() {
     let old: Record<string, string | string[]> = {}; try { old = JSON.parse(localStorage.getItem(KEEP) ?? "{}") ?? {}; } catch { /* no storage: an empty form */ }
-    for (const n of ["builder", "drone", ...LISTS.map((l) => l + "-note")]) if (typeof old[n] === "string") (form.elements.namedItem(n) as HTMLInputElement).value = old[n];
+    for (const n of ["builder", "drone", ...PARTS.map((p) => "part-" + p.key), ...LISTS.map((l) => l + "-note")]) if (typeof old[n] === "string") (form.elements.namedItem(n) as HTMLInputElement).value = old[n];
     for (const n of LISTS) for (const b of boxes(n)) b.checked = Array.isArray(old[n]) && old[n].includes(b.value);
     need();
   }
   function keep(d: FormData) {
-    const v = Object.fromEntries([...["builder", "drone", ...LISTS.map((l) => l + "-note")].map((n) => [n, d.get(n)]), ...LISTS.map((n) => [n, d.getAll(n)])]);
+    const v = Object.fromEntries([...["builder", "drone", ...PARTS.map((p) => "part-" + p.key), ...LISTS.map((l) => l + "-note")].map((n) => [n, d.get(n)]), ...LISTS.map((n) => [n, d.getAll(n)])]);
     try { localStorage.setItem(KEEP, JSON.stringify(v)); } catch { /* no storage */ }
   }
   // The button opens with the two confirmations; what else is missing the browser says at the click.
@@ -94,6 +95,7 @@ export function start(root: HTMLElement) {
 
   const written = (d: FormData) => ({
     ...Object.fromEntries(["course", "flown", "claimed", "builder", "drone"].map((k) => [k, d.get(k)])), ...Object.fromEntries(LISTS.map((n) => [n, join(d.getAll(n) as string[], d.get(n + "-note") as string)])),
+    parts: Object.fromEntries(PARTS.map((p) => [p.key, d.get("part-" + p.key)]).filter(([, v]) => v)),
     autonomous: d.has("autonomous"), publish: d.has("publish"),
   });
 
@@ -105,9 +107,10 @@ export function start(root: HTMLElement) {
     ready();
   }
   async function look(id: string) {
-    const e = await api<Record<string, string> & { claimed: number; log: Log | null }>(`entries/${id}/review`); mode(id);
+    const e = await api<Record<string, string> & { claimed: number; log: Log | null; parts: Parts | null }>(`entries/${id}/review`); mode(id);
     const set = (n: string, v: string) => { (form.elements.namedItem(n) as HTMLInputElement).value = v; };
     for (const n of ["course", "flown", "builder", "drone"]) set(n, e[n]);
+    for (const p of PARTS) set("part-" + p.key, String(e.parts?.[p.key] ?? ""));
     set("claimed", String(e.claimed)); for (const n of ["autonomous", "publish"]) (form.elements.namedItem(n) as HTMLInputElement).checked = false;
     for (const n of LISTS) { const s = split(e[n], PICKS[n]); for (const b of boxes(n)) b.checked = s.picked.includes(b.value); set(n + "-note", s.note); }
     // The place of the computer is one of two answers. Anything else the person has to pick.

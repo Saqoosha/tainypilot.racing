@@ -24,7 +24,7 @@ const videos: [string, string][] = [["outside", L("View from outside", "外か�
       </div>
     </section>
     <div class="w12 inner" id="flight" hidden>
-      <Panel n={1} id="numbers" title={L("Times", "タイム")} sub={L("リザルト", "RESULT")}><dl id="times"></dl><dl id="setup"></dl></Panel>
+      <Panel n={1} id="numbers" title={L("Times", "タイム")} sub={L("リザルト", "RESULT")}><dl id="times"></dl><dl id="setup"></dl><div id="partsbox" hidden><h3>{L("The drone", "機体の構成")}</h3><dl id="parts"></dl></div></Panel>
       {videos.map(([k, t], i) => (
         <Panel n={i + 2} id={`v-${k}`} title={t} sub={L("ビデオ", "VIDEO")} flush>
           <video id={k} controls playsinline preload="metadata" aria-label={t}></video>
@@ -41,6 +41,7 @@ const videos: [string, string][] = [["outside", L("View from outside", "外か�
   .inner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
   .inner > :global(:is(:first-child, #data)) { grid-column: 1 / -1; }
   video { width: 100%; max-height: 75vh; background: var(--ink); }
+  #partsbox { margin-top: 1.4rem; } #partsbox h3 { margin: 0 0 0.6rem; }
   dl { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; } dl + dl { margin-top: 1.2rem; } dl :global(div) { max-width: 22rem; }
   @media (max-width: 48rem) { .inner { grid-template-columns: minmax(0, 1fr); } }
 </style>

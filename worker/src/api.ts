@@ -2,6 +2,7 @@
 import { bestRow, type Mark } from "../../src/lib/laps";
 import { ranking, type Own, type Verified } from "../../src/lib/ranking";
 import { BadLog, readLog, type Log } from "../../src/lib/log";
+import { BadParts, readParts, type Parts } from "../../src/lib/drone";
 import { faceOf, REASON, createPost, isMember, reasons, rolesOf, say, tokenFor, updatePost, userOf } from "./discord";
 import { clearCookie, cookie, hmacOpen, hmacSeal, readCookie, type Session } from "./session";
 import { verdict, type Measured, type Times } from "./verdict";
@@ -47,6 +48,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS keys (user_id TEXT PRIMARY KEY, user_name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`,
   // Entries made by an agent: what it was not sure about, and the flight data (lib/log.ts) as JSON.
   `CREATE TABLE IF NOT EXISTS extras (entry TEXT PRIMARY KEY, unsure TEXT NOT NULL, log TEXT)`,
+  // What the drone is made of (lib/drone.ts), as JSON.
+  `CREATE TABLE IF NOT EXISTS parts (entry TEXT PRIMARY KEY, data TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS entries_status ON entries (status, created)`,
   `CREATE INDEX IF NOT EXISTS outbox_entry ON outbox (entry)`,
 ];
@@ -126,7 +129,8 @@ const extrasOf = async (env: Env, id: string) => { const x = await env.DB.prepar
 async function review(env: Env, e: Entry) {
   const x = await extrasOf(env, e.id);
   if (e.status !== "review" || !x) throw new Stop(409, "closed");
-  return json({ course: e.course, flown: e.flown, claimed: e.claimed, builder: e.builder, drone: e.drone, computer: e.computer, sensors: e.sensors, knows: e.knows, until: e.created + REVIEW_DAYS * DAY, ...x });
+  const p = await env.DB.prepare("SELECT data FROM parts WHERE entry = ?").bind(e.id).first<{ data: string }>();
+  return json({ parts: p ? JSON.parse(p.data) : null, course: e.course, flown: e.flown, claimed: e.claimed, builder: e.builder, drone: e.drone, computer: e.computer, sensors: e.sensors, knows: e.knows, until: e.created + REVIEW_DAYS * DAY, ...x });
 }
 /** The person looked at it, maybe corrected it, and sends it. */
 async function send(request: Request, env: Env, me: Session, e: Entry) {
@@ -134,6 +138,7 @@ async function send(request: Request, env: Env, me: Session, e: Entry) {
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null, f = await fields(env, me, b);
   consent(b); await perDay(env, me);
   // "created" becomes the moment of sending: the limit for a day counts from there.
+  await putParts(env, e.id, f.parts).run();
   await env.DB.prepare("UPDATE entries SET course = ?, course_name = ?, claimed = ?, builder = ?, drone = ?, flown = ?, computer = ?, sensors = ?, knows = ?, created = ?, status = 'waiting', changed = changed + 1 WHERE id = ? AND status = 'review'")
     .bind(f.course, f.name, f.claimed, f.builder, f.drone, f.flown, f.computer, f.sensors, f.knows, Date.now(), e.id).run();
   await sync(env, e.id);
@@ -202,6 +207,8 @@ async function data(env: Env, what: string, id?: string) {
   return give({ main_board: "three_laps", ...(one ? { course: of(one) } : { courses: all.map(of) }) }, 60);
 }
 
+/** Writes the parts of an entry, or takes them away. */
+const putParts = (env: Env, id: string, p: Parts | null) => (p ? env.DB.prepare("INSERT INTO parts (entry, data) VALUES (?, ?) ON CONFLICT (entry) DO UPDATE SET data = excluded.data").bind(id, JSON.stringify(p)) : env.DB.prepare("DELETE FROM parts WHERE entry = ?").bind(id));
 /** What was written about a flight, checked. A list becomes one text. */
 async function fields(env: Env, me: Session, b: Record<string, unknown> | null) {
   if (!b) throw new Stop(400, "form");
@@ -216,7 +223,9 @@ async function fields(env: Env, me: Session, b: Record<string, unknown> | null) 
   const flown = String(b.flown ?? "");
   // One day more than today: it is already tomorrow in Japan.
   if (!/^\d{4}-\d\d-\d\d$/.test(flown) || !(Date.parse(flown) <= Date.now() + DAY)) throw new Stop(400, "flown");
-  return { course: String(b.course), name, claimed, flown, ...text };
+  let parts: Parts | null;
+  try { parts = readParts(b.parts); } catch (e) { if (e instanceof BadParts) throw new Stop(400, "parts", e.message); throw e; }
+  return { course: String(b.course), name, claimed, flown, parts, ...text };
 }
 function consent(b: Record<string, unknown> | null) { if (b?.autonomous !== true || b.publish !== true) throw new Stop(400, "consent"); }
 async function perDay(env: Env, me: Session) {
@@ -252,6 +261,7 @@ async function create(request: Request, env: Env, me: Session, byAgent = false) 
     env.DB.prepare("INSERT INTO entries (id, user_id, user_name, course, course_name, claimed, builder, drone, flown, computer, sensors, knows, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)")
       .bind(id, me.id, me.name, f0.course, f0.name, f0.claimed, f0.builder, f0.drone, f0.flown, f0.computer, f0.sensors, f0.knows, Date.now()),
     ...(byAgent ? [env.DB.prepare("INSERT INTO extras (entry, unsure, log) VALUES (?, ?, ?)").bind(id, String(b!.unsure ?? "").trim().slice(0, 1000), log && JSON.stringify(log))] : []),
+    putParts(env, id, f0.parts),
     ...rows.map((r) => env.DB.prepare("INSERT INTO files (entry, kind, key, name, type, size, upload_id) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(r.entry, r.kind, r.key, r.name, r.type, r.size, r.upload_id)),
   ]);
   return json({ id, part: PART }, 201);
@@ -422,21 +432,21 @@ async function one(env: Env, me: Session, e: Entry) {
 }
 
 /** A verified flight as everybody may see it: no Discord ids, no names of the people who measured. */
-const shown = (e: Entry & { people: number }) => ({ id: e.id, course: e.course, course_name: e.course_name, builder: e.builder, drone: e.drone, date: e.flown, times: timesOf(e), computer: e.computer, sensors: e.sensors, knows: e.knows, people: e.people });
-const VERIFIED = "SELECT *, (SELECT count(*) FROM measurements m WHERE m.entry = entries.id AND m.no IS NULL) AS people FROM entries WHERE status = 'verified'";
+const shown = (e: Entry & { people: number; parts: string | null }) => ({ parts: e.parts ? (JSON.parse(e.parts) as Parts) : null, id: e.id, course: e.course, course_name: e.course_name, builder: e.builder, drone: e.drone, date: e.flown, times: timesOf(e), computer: e.computer, sensors: e.sensors, knows: e.knows, people: e.people });
+const VERIFIED = "SELECT *, (SELECT count(*) FROM measurements m WHERE m.entry = entries.id AND m.no IS NULL) AS people, (SELECT data FROM parts p WHERE p.entry = entries.id) AS parts FROM entries WHERE status = 'verified'";
 /**
  * All verified flights. `key` says which of them belong together: it follows the Discord account, not the name somebody typed,
  * so nobody can push another entrant's row away by taking that name. The organiser's key is the one of our own times on the built boards.
  */
 async function verified(env: Env): Promise<(ReturnType<typeof shown> & Verified)[]> {
   await database(env);
-  const r = await env.DB.prepare(`${VERIFIED} ORDER BY created LIMIT 1000`).all<Entry & { people: number }>(), users = [...new Set(r.results.map((e) => e.user_id))];
+  const r = await env.DB.prepare(`${VERIFIED} ORDER BY created LIMIT 1000`).all<Entry & { people: number; parts: string | null }>(), users = [...new Set(r.results.map((e) => e.user_id))];
   return r.results.map((e) => ({ ...shown(e), key: e.user_id === env.DISCORD_OWNER_ID ? "Saqoosha" : `#${users.indexOf(e.user_id)}` }));
 }
 const board = async (env: Env) => json({ flights: await verified(env) });
 async function open(request: Request, env: Env, at: string[]) {
   await database(env);
-  const e = await env.DB.prepare(`${VERIFIED} AND id = ?`).bind(at[1] ?? "").first<Entry & { people: number }>();
+  const e = await env.DB.prepare(`${VERIFIED} AND id = ?`).bind(at[1] ?? "").first<Entry & { people: number; parts: string | null }>();
   if (!e) throw new Stop(404, "not-found");
   if (at.length === 2) return json({ ...shown(e), log: (await extrasOf(env, e.id))?.log ?? null }, 200, { "access-control-allow-origin": "*" });
   if (at.length === 4 && at[2] === "video") return video(request, env, e, at[3]);
@@ -476,14 +486,14 @@ async function wipe(env: Env, e: Entry) {
 }
 async function drop(env: Env, e: Entry) {
   await wipe(env, e);
-  await env.DB.batch([...["files", "extras"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)), env.DB.prepare("DELETE FROM entries WHERE id = ?").bind(e.id)]);
+  await env.DB.batch([...["files", "extras", "parts"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)), env.DB.prepare("DELETE FROM entries WHERE id = ?").bind(e.id)]);
 }
 async function withdraw(env: Env, e: Entry) {
   if (e.status === "draft" || e.status === "review") { await drop(env, e); return json({ posted: true }); }
   if (SHOWN.includes(e.status)) {
     await wipe(env, e);
     await env.DB.batch([
-      ...["files", "extras", "measurements", "outbox"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)),
+      ...["files", "extras", "parts", "measurements", "outbox"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)),
       env.DB.prepare("UPDATE entries SET status = 'withdrawn', changed = changed + 1 WHERE id = ?").bind(e.id),
     ]);
   }

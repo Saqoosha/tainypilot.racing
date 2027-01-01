@@ -7,6 +7,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { bestRow } from "../src/lib/laps";
 import { BadLog, doubts, readLog, type CourseFile, type Log } from "../src/lib/log";
+import { BadParts, readParts } from "../src/lib/drone";
 import { scrub } from "../src/lib/scrub";
 
 const KINDS = ["dvr", "outside"] as const, TRIES = 5, LANES = 3, stop = (m: string): never => { console.error("STOP: " + m); process.exit(1); };
@@ -34,12 +35,13 @@ async function api<T>(route: string, method: string, body: BodyInit): Promise<T>
   }
 }
 
-const e = json(file), known = ["course", "flown", "claimed", "builder", "drone", "computer", "sensors", "knows", "dvr", "outside", "unsure", "log"];
+const e = json(file), known = ["course", "flown", "claimed", "builder", "drone", "computer", "sensors", "knows", "dvr", "outside", "unsure", "log", "parts"];
 const strange = Object.keys(e).filter((k) => !known.includes(k)); if (strange.length) stop(`unknown fields: ${strange.join(", ")}. Known: ${known.join(", ")}`);
-const missing = known.filter((k) => !["builder", "unsure", "log"].includes(k) && (e[k] == null || e[k] === "" || e[k].length === 0)); if (missing.length) stop(`missing: ${missing.join(", ")}. If you do not know it, ask your human.`);
+const missing = known.filter((k) => !["builder", "unsure", "log", "parts"].includes(k) && (e[k] == null || e[k] === "" || e[k].length === 0)); if (missing.length) stop(`missing: ${missing.join(", ")}. If you do not know it, ask your human.`);
 const got = await fetch(new URL(`/time-attack/courses/${encodeURIComponent(e.course)}.json`, page)); if (!got.ok) stop(got.status === 404 ? HELP.course : `course file: ${got.status}`);
 const course = (await got.json()) as CourseFile;
 
+try { if (!readParts(e.parts)) console.log("CHECK: no parts of the drone given (weight, motors, propellers, battery ...). Ask your human for what you cannot find."); } catch (x) { if (x instanceof BadParts) stop(x.message); throw x; }
 let log: Log | null = null;
 try { log = readLog(typeof e.log === "string" ? json(at(e.log)) : e.log); } catch (x) { if (x instanceof BadLog) stop("log, " + x.message); throw x; }
 if (String(e.unsure ?? "").length > 1000) stop("unsure: at most 1000 characters.");

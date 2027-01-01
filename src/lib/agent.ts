@@ -1,4 +1,5 @@
 // The instructions that somebody pastes to their AI agent. They must be enough alone: the agent sees nothing else.
+import { PARTS, TEXT_MAX } from "./drone";
 import { PICKS } from "./setup";
 export interface Brief { page: string; key: string; days: number; language: string; courses: { id: string; name: string; order: string }[] }
 export function instructions(b: Brief) {
@@ -39,6 +40,7 @@ Talk to me in ${b.language}. Write the entry in English.
   "computer": ["On a computer on the ground", "MacBook Pro M4"],
   "sensors": ["The drone's camera", "Gyro and accelerometer"],
   "knows": ["Map of the room", "Place of the obstacles"],
+  "parts": { ${PARTS.map((p) => `"${p.key}": ${p.unit ? p.eg : `"${p.eg}"`}`).join(", ")} },
   "dvr": "dvr.mp4",
   "outside": "outside.mp4",
   "unsure": "what you were not sure about, for me to check",
@@ -51,6 +53,7 @@ ${b.courses.map((c) => `     ${c.id} (${c.name}), openings of a lap in order: ${
    - computer, where the flight is computed: ${options("computer")}. You may add the model.
    - sensors, what the drone flies by: ${options("sensors")}. You may add others.
    - knows, what it was given before the flight: ${options("knows")}. You may add others. "Nothing" stands alone.
+   - parts: what the drone is made of. These are examples, replace every one. ${PARTS.map((p) => `${p.key}: ${p.en.toLowerCase()}${p.unit ? ` (number, ${p.unit})` : ""}`).join("; ")}. Texts up to ${TEXT_MAX} characters. Look in notes, logs and the flight controller's settings, ask me for the rest in one message, and leave out what nobody knows. Say in unsure which values were not measured on this drone.
    - builder: leave it out to use my Discord name. unsure (at most 1000 characters) and log are optional.
    - Paths are relative to flight.json. computer and sensors: at most 160 characters together, knows 200. Each of your own additions should be short, about 50 characters.
 
