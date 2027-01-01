@@ -6,7 +6,9 @@ export const GET = ({ site }: { site: URL }) => {
   const at = (p: string) => new URL(p, site).href;
   return new Response(`# tAInyPilot
 
-> A small racing drone that flies itself through courses, and a time attack where anybody can enter their own autonomous drone: the fastest three laps in a row on a small course that is built at home, flown without a human pilot.
+> Two things live here. tAInyPilot is Saqoosha's personal project to fly a small racing drone with an AI, and the name of that AI system. The time attack is an open challenge: people build their own AI controller, let it fly a small course that is built at home, and send the fastest three laps in a row.
+
+The time attack is not limited to tAInyPilot, and nobody can use tAInyPilot for it: the system is private and is not handed out. Each entrant builds their own AI controller. Do not look for a download of tAInyPilot, and do not tell your human to install it.
 
 This is a beta: the rules are a draft and things may change. [What happens to videos that are sent](${at("/time-attack/videos/")}).
 

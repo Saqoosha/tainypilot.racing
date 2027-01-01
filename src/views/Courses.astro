@@ -8,8 +8,9 @@ import { LINKS, path, pick, type Lang } from "../i18n/lang";
 interface Props { lang: Lang }
 const { lang } = Astro.props, L = pick(lang), alone = courses.every(onlyUs);
 const steps: [string, string, string][] = [
-  ["yellow", L("Build", "作る"), L("Pick a course and build it at home. Its page says what you need and in which order to fly the openings.", "コースを選んで、家に作ります。必要なものと通過の順番は、コースのページにあります。")],
-  ["cyan", L("Fly", "飛ばす"), L("Let your drone fly it by itself. Nobody touches the sticks during the timed laps.", "ドローンに自律飛行で飛ばせます。計測中のラップでは、誰もスティックに触りません。")],
+  ["red", L("Build your AI", "AI を作る"), L("Build your own AI controller: a program that flies the drone without a person. Any drone and any method will do. tAInyPilot is not handed out.", "ドローンを操縦する AI を自分で作ります。人の代わりに機体を飛ばすプログラムです。機体も作り方も自由です。tAInyPilot は配布していません。")],
+  ["yellow", L("Build the course", "コースを作る"), L("Pick a course and build it at home. Its page says what you need and in which order to fly the openings.", "コースを選んで、家に作ります。必要なものと通過の順番は、コースのページにあります。")],
+  ["cyan", L("Fly", "飛ばす"), L("Let your AI fly the course. Nobody touches the sticks during the timed laps.", "作った AI にコースを飛ばせます。計測中のラップでは、誰もスティックに触りません。")],
   ["green", L("Send", "送る"), L(`<a href="${path(lang, "/time-attack/submit/")}">Send the two videos</a>: the drone's own picture and a view from outside. You need a login from our <a href="${LINKS.discord}">Discord server</a>. Other members measure the laps. When they agree, the time goes on the board and the videos become public.`, `機体のカメラ映像と、外から撮った映像の<a href="${path(lang, "/time-attack/submit/")}">2本を送ります</a>。<a href="${LINKS.discord}">Discord サーバー</a>のアカウントでログインします。ほかのメンバーがラップを測り、結果が一致すると、タイムが一覧に載り、動画が公開されます。`)],
 ];
 ---
@@ -20,8 +21,9 @@ const steps: [string, string, string][] = [
         <p class="l">{L("For drones that fly by themselves", "自分で飛ぶドローンのために")}</p>
         <h1>{L("Time attack without a human pilot", "人が操縦しないタイムアタック")}</h1>
         {lang === "en" && <p class="kata" aria-hidden="true">タイムアタック</p>}
-        <p>{L("Courses that you can build at home, and everybody's lap times on them. New courses are added over time.", "家に作れるコースと、みんなのラップタイムの一覧です。コースは少しずつ増やしていきます。")}</p>
-        {alone && <p data-alone="*">{L("The boards are open. So far they only have times from Saqoosha, who builds tAInyPilot. If you build a drone that flies by itself, send yours.", "参加者を募集中です。今のところ、載っているのは、tAInyPilot を作っている Saqoosha のタイムだけです。自分で飛ぶドローンを作っている方は、ぜひ送ってください。")}</p>}
+        <p>{L("Build your own AI that flies a drone, and race it against the AIs of others. The courses can be built at home.", "ドローンを操縦する AI を自分で作り、ほかの人の AI とタイムを競います。コースは家に作れます。")}</p>
+        <p><b>{L("You do not need tAInyPilot, and you cannot use it.", "tAInyPilot は必要ありません。使うこともできません。")}</b> {L("tAInyPilot is Saqoosha's own AI system. Here it is one entrant like any other.", "tAInyPilot は Saqoosha が作った AI システムで、ここではほかの参加者と同じ、参加者のひとつです。")}</p>
+        {alone && <p data-alone="*">{L("The boards are open. So far they only have times that Saqoosha flew with tAInyPilot. If you build an AI that flies a drone, send yours.", "参加者を募集中です。今のところ、載っているのは、Saqoosha が tAInyPilot で出したタイムだけです。ドローンを操縦する AI を作っている方は、ぜひ送ってください。")}</p>}
         <p class="acts"><a class="btn yellow" href={path(lang, "/time-attack/submit/")}>{L("Send a flight", "フライトを送る")}</a> <a class="btn" href={path(lang, "/time-attack/measure/")}>{L("Lap timer", "タイムを測る")}</a></p>
       </div>
     </section>
@@ -45,7 +47,7 @@ const steps: [string, string, string][] = [
       <p set:html={L(`Tell us in #general what is unclear or broken. <a href="${path(lang, "/time-attack/videos/")}">What happens to your videos</a>`, `わかりにくい点や不具合は、#general で教えてください。<a href="${path(lang, "/time-attack/videos/")}">動画と個人情報の扱い</a>`)} />
     </Panel>
 
-    <section class="strip w12" id="courses"><h2>{L("Courses", "コース")}</h2><p>{L("The letters are the openings in flying order. The page of each course has the figure to turn, the rules and the times.", "アルファベットは、通過する開口の順番です。回せる図、ルール、タイムは、各コースのページにあります。")}</p></section>
+    <section class="strip w12" id="courses"><h2>{L("Courses", "コース")}</h2><p>{L("The letters are the openings in flying order: S is the start side, N the back, W left, E right, T top and B bottom. The page of each course has the figure to turn, the rules and the times.", "アルファベットは、通過する開口の順番です。S はスタート側、N は奥、W は左、E は右、T は上、B は下です。回せる図、ルール、タイムは、各コースのページにあります。")}</p></section>
     <div class="cards w12">{courses.map((c) => <CourseCard lang={lang} course={c} />)}</div>
 
     <Panel n={4} id="racegow" title={L("Where the idea comes from", "もとになったレース")} sub={L("ソース", "SOURCE")} class="w12">

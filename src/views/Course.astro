@@ -14,6 +14,7 @@ const head: Record<string, [string, string, string]> = {
   "1": [L("Best lap", "ベストラップ"), L("ベストラップ", "BEST LAP"), L("The fastest single lap of a flight.", "1回のフライトの中で、いちばん速い1ラップです。")],
 };
 const rules: [string, string][] = [
+  [L("Your own AI", "自分で作った AI"), L("The drone is flown by an AI controller that you or your team built. Any drone, any computer and any method will do. tAInyPilot is Saqoosha's own system: it is not handed out, and nobody has to use it.", "ドローンを操縦するのは、あなたやチームが作った AI です。機体、コンピューター、作り方は自由です。tAInyPilot は Saqoosha 自身のシステムです。配布していませんし、使う必要もありません。")],
   [L("No human pilot", "人は操縦しない"), L("From the first opening to the last, nobody touches the sticks. A person may start the flight and may always stop it. A video cannot prove this, so we take your word for it.", "最初の通過から最後の通過まで、誰もスティックに触りません。人が飛行を始めるのはかまいません。止めるのは、いつでもかまいません。動画では証明できないので、本人の言葉を信じます。")],
   [L("The course", "コース"), set.rule[lang] + " " + L(`Fly the openings of each lap in order: ${row.join("&nbsp;")}. A lap with a missed opening does not count.`, `開口は ${row.join("&nbsp;")} の順に通ります。通過が抜けたラップは数えません。`)],
   [L("The time", "タイム"), L(`A lap runs from one pass through the first opening, ${row[0]}, to the same pass a lap later. It is timed between two frames of the drone's own picture that look the same. After takeoff the first pass often looks different, so fly a lap more than you need. The best laps in a row count. They must come from one flight.`, `1ラップは、最初の開口 ${row[0]} を通ってから、次の周で同じ所を通るまでです。機体のカメラ映像で、同じ見え方のコマからコマまでを測ります。離陸直後の通過は見え方が違うことが多いので、1ラップ多めに飛んでください。連続したラップの中で、いちばん速いところを使います。すべて1回のフライトで飛びます。`)],
@@ -49,7 +50,7 @@ const rules: [string, string][] = [
     <Panel n={3} id="times" title={L("Everybody's times", "みんなのタイム")} sub={L("リザルト", "RESULTS")} class="w12" flush>
       <div class="boards">{BOARDS.map((b, i) => <section class="boardof"><h3>{head[b][0]}{i === 0 && <span class="chip">{L("Main board", "メイン")}</span>}<small>{head[b][2]}</small></h3><Board lang={lang} course={c} laps={b} /></section>)}</div>
       <div class="pad cols">
-        <p>{onlyUs(c) && <span data-alone={c.id}>{L("This board is open. So far it only has times from Saqoosha, who builds tAInyPilot. ", "参加者を募集中です。今のところ、載っているのは、tAInyPilot を作っている Saqoosha のタイムだけです。")}</span>}<a href={join}>{L("Send your flight", "フライトを送る")}</a></p>
+        <p>{onlyUs(c) && <span data-alone={c.id}>{L("This board is open. So far it only has times that Saqoosha flew with tAInyPilot. ", "参加者を募集中です。今のところ、載っているのは、Saqoosha が tAInyPilot で出したタイムだけです。")}</span>}<a href={join}>{L("Send your flight", "フライトを送る")}</a></p>
         {a.video && <p><b>{L("The author's own video:", "作者本人の動画:")}</b> <a href={a.video}>{L(`${a.name}, ${a.time} s a lap`, `${a.name}、1ラップ${a.time}秒`)}</a>{L(". We read this time from the video. ", "。タイムは、私たちが動画から読み取った値です。")}{a.note?.[lang]}</p>}
       </div>
     </Panel>

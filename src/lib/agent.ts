@@ -5,7 +5,7 @@ export function instructions(b: Brief) {
   const site = new URL(b.page).origin, options = (k: keyof typeof PICKS) => PICKS[k].map(([en]) => `"${en}"`).join(", ");
   return `# Task: prepare my flight for the tAInyPilot time attack
 
-The time attack is a public board for autonomous small drones: the fastest three laps in a row, flown without a human pilot. Prepare one entry from the files on this computer, upload it for review and give me the link. I look at everything there and send it myself. You cannot send or publish it, and this key cannot either.
+The time attack is a public board for small drones that are flown by an AI their owner built: the fastest three laps in a row, without a human pilot. (tAInyPilot is the organiser's own AI system. Every entrant brings their own.) Prepare one entry from the files on this computer, upload it for review and give me the link. I look at everything there and send it myself. You cannot send or publish it, and this key cannot either.
 
 Talk to me in ${b.language}. Write the entry in English.
 
@@ -57,14 +57,14 @@ ${b.courses.map((c) => `     ${c.id} (${c.name}), openings of a lap in order: ${
 4. Write log.json if there are flight logs. Every field is optional. Give what the logs really hold and leave out the rest. It is shown with the flight once the time is confirmed.
 {
   "laps": [12.345, 15.112, 17.901, 20.688],
-  "passes": [["A", 12.345], ["E", 12.71]],
+  "passes": [["S", 12.345], ["T", 12.71]],
   "path": [[12.345, 0.01, -0.31, 0.40], [12.355, 0.01, -0.27, 0.41]],
   "details": { "Weight": "24 g with battery", "Control rate": "100 Hz", "Policy": "PPO, 3 layers" },
   "source": "where the numbers come from, for example: estimator log at 100 Hz"
 }
    - All times are seconds in the DVR file, as a video player shows them. If the log has another clock, find the offset and say in source how you found it.
    - laps: every pass through the first opening that starts or ends a lap, so one more entry than there are laps. Take the moment the drone crosses the plane of the opening, from the same source as the path.
-   - passes: every opening passed, in order.
+   - passes: every opening passed, in order. On the cube: S is the start side, N the back, W left, E right, T top, B bottom.
    - path: [seconds, x, y, z] in metres, 20 to 100 points a second, at most 20000. x to the right, y away from the start side, z up. The origin is under the middle of the obstacle, at the height of its lowest pipe; legs do not count.
      ${site}/time-attack/courses/cube-0.json (or the other course's id) has the corners of every opening in this frame. Turn and move your own coordinates into it.
    - details: up to 20 short facts that other builders would like to know, names up to 40 characters, values up to 200. source: up to 300.

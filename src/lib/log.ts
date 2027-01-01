@@ -20,7 +20,7 @@ export function readLog(v: unknown): Log | null {
   const b = v as Record<string, unknown>, out: Log = {};
   if (b.laps != null) { const t = list(b.laps, "laps", 2).map(Number); rising(t, "laps"); out.laps = t.map((x) => Math.round(x * 1e6) / 1e6); }
   if (b.passes != null) {
-    out.passes = list(b.passes, "passes", 1).map((p, i) => (Array.isArray(p) && p.length === 2 && /^\w{1,8}$/.test(String(p[0])) ? [String(p[0]), Number(p[1])] : no(`passes: entry ${i} must be ["A", seconds]`)));
+    out.passes = list(b.passes, "passes", 1).map((p, i) => (Array.isArray(p) && p.length === 2 && /^\w{1,8}$/.test(String(p[0])) ? [String(p[0]), Number(p[1])] : no(`passes: entry ${i} must be ["S", seconds]`)));
     rising(out.passes.map((p) => p[1]), "passes");
   }
   if (b.path != null) {

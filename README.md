@@ -1,8 +1,13 @@
 # tainypilot.racing
 
-The website of [tAInyPilot](https://tainypilot.racing) and its **time attack**: courses that you build at home, flown by drones without a human pilot, timed from the video by other people.
+The website [tainypilot.racing](https://tainypilot.racing). Two things live there:
 
-The code that flies our drone is not here and stays private. This repository is the site: the pages, the lap timer, the upload, the measuring and the board. It is open so that everybody can see how a time comes about.
+- **tAInyPilot** is Saqoosha's personal project to fly a small racing drone with an AI, and the name of that AI system.
+- **The time attack** is an open challenge: you build your own AI controller, let it fly a course that you set up at home, and other people time the laps from your video.
+
+The time attack is not limited to tAInyPilot, and you cannot use tAInyPilot for it. The AI system is private, it is not in this repository and it is not handed out. Building your own is the challenge.
+
+This repository is the site: the pages, the lap timer, the upload, the measuring and the board. It is open so that everybody can see how a time comes about.
 
 It is a beta. The rules are a draft.
 
@@ -43,7 +48,7 @@ One file in `src/data/courses/`. The file name does not matter, `id` is the addr
 
 ## Add an obstacle set
 
-`src/data/obstacles/<id>.json`: the things that somebody has to build. Several courses can use one set. `objects` can be `pipe` (`a`, `b`), `ring` (`center`, `normal`, `radius`) and `panel` (`outer`, `hole`, lists of corners). `openings` have a letter, a name, a colour and either `corners` or `center`, `normal`, `radius`. `page` is the build page; write it as a view and add it to `src/pages/build/` and `src/pages/ja/build/`.
+`src/data/obstacles/<id>.json`: the things that somebody has to build. Several courses can use one set. `objects` can be `pipe` (`a`, `b`), `ring` (`center`, `normal`, `radius`) and `panel` (`outer`, `hole`, lists of corners). `openings` have a letter (on the cube S, N, W, E for the sides, seen from above with the start side at the bottom, T and B for top and bottom), a name, a colour and either `corners` or `center`, `normal`, `radius`. `page` is the build page; write it as a view and add it to `src/pages/build/` and `src/pages/ja/build/`.
 
 The figure is `src/lib/figure.ts`: it draws the same picture as SVG at build time and on a canvas in the browser, without a library.
 

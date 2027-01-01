@@ -23,7 +23,7 @@ try {
   const g = (await (await fetch(SITE + "/time-attack/courses/cube-0.json")).json()).geometry, laps = [3, 5.5, 8, 10.6, 13], n = g.path.length;
   const track = [0, 1, 2, 3].flatMap((l) => g.path.map((q, i) => [laps[l] + ((laps[l + 1] - laps[l]) * i) / n, ...q])); track.push([13, ...g.path[0]], [13.05, ...g.path[1]]); track.unshift([2.95, 0, -0.4, 0.39]);
   const entry = { course: "cube-0", flown: "2026-12-30", claimed: 7.5, drone: "Air65", computer: ["On a computer on the ground", "Laptop; fast"], sensors: ["The drone's camera", "Barometer"], knows: ["Map of the room"], dvr: V + "big.mp4", outside: V + "num_h264.mp4", unsure: "The date <b>x</b>", log: "log.json" };
-  const log = { laps, path: track, passes: laps.slice(0, 4).flatMap((t) => [..."AEAEACBDACBD"].map((o, i) => [o, t + i / 10])), details: { Weight: "24 g" }, source: "made up" }; write("log.json", log); write("flight.json", entry);
+  const log = { laps, path: track, passes: laps.slice(0, 4).flatMap((t) => [..."STSTSNWESNWE"].map((o, i) => [o, t + i / 10])), details: { Weight: "24 g" }, source: "made up" }; write("log.json", log); write("flight.json", entry);
   const to = ["flight.json", "--page", SITE + page], full = [...to, "--key", key];
   let r = await run(...to, "--check"); ok("check: a right path passes", r.code === 0 && /No doubts/.test(r.out), r.out);
   write("log.json", { ...log, path: track.map(([t, x, y, z]) => [t, x, z, y]) }); r = await run(...to, "--check"); ok("check: turned axes are found", /CHECK: path: in lap 1/.test(r.out), r.out);

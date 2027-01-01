@@ -27,7 +27,7 @@ KB = a page of the public knowledge base (`tainypilot-kb/pages/`). GIVEN = given
 | CUBE 1, 2, 3 by @ailotfpv, link and video | GIVEN; both Instagram pages opened, 2026-12-26 |
 | tito 2.99 s a lap, 50 cm edge | GIVEN, read from his video |
 | @ailotfpv 0.99, 1.89, 3.08 s a lap; size of the cube not known | GIVEN, read from the video |
-| order of the openings: CUBE 0 AEAEACBDACBD, CUBE 1 ACDB, CUBE 2 ACEDBD, CUBE 3 AEDBAEBDBD | GIVEN; checked: worked out again from where each planned path crosses the faces. The build checks it each time |
+| order of the openings: CUBE 0 STSTSNWESNWE, CUBE 1 SNEW, CUBE 2 SNTEWE, CUBE 3 STEWSTWEWE (until 2027-01-01 the openings S W N E T B were called A B C D E F) | GIVEN; checked: worked out again from where each planned path crosses the faces. The build checks it each time |
 | the paths in the figures, and the sentences on each opening (left, right, over which bar) | the project's planned paths for these courses, thinned, moved to a cube on the floor. Not flight logs |
 | CUBE 1 has the shortest lap of the four cube courses | the times below |
 | about 3.5 x 3.5 m of floor | GIVEN |
