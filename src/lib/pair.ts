@@ -10,7 +10,7 @@ export function pair(root: HTMLElement, T: Record<string, string>, now: () => nu
   out.addEventListener("seeked", () => { if (want !== null) seek(want); });
   const draw = () => {
     root.classList.toggle("sidebyside", side); $("pairbar").hidden = $("outbar").hidden = !side; $("pairup").setAttribute("aria-pressed", String(side)); out.controls = !side; if (side) $("slot").append(out); else home.insertBefore(out, before);
-    $("link").setAttribute("aria-pressed", String(off !== null)); $("link").textContent = off === null ? T.link : T.unlink; $("linksay").textContent = off === null ? T.linkHow : T.linked; at();
+    $("link").setAttribute("aria-pressed", String(off !== null)); $("link").textContent = off === null ? T.link : T.unlink; $("linksay").textContent = off === null ? T.linkHow : T.linked; $("pairbar").classList.toggle("linked", off !== null); at();
   };
   const at = () => { const t = out.currentTime || 0; $("outsec").textContent = `${t.toFixed(2)} s`; bar.max = String(out.duration || 0); if (want === null) bar.value = String(t); };
   for (const e of ["timeupdate", "seeked", "durationchange"]) out.addEventListener(e, at);
@@ -32,6 +32,7 @@ export function pair(root: HTMLElement, T: Record<string, string>, now: () => nu
     },
     play(t, speed) { if (off === null) return; running = true; pace = speed; out.currentTime = clamp(t + off); out.playbackRate = Math.max(0.0625, speed); out.play().catch(() => { running = false; }); },
     stop(t) { if (!running) return; running = false; out.pause(); if (off !== null) seek(t + off); },
-    reset(on) { side = false; off = want = null; running = false; draw(); $("pairup").hidden = !on; },
+    // A flight with both videos starts side by side, except where they would be too small.
+    reset(on) { side = on && matchMedia("(min-width: 40.01rem)").matches; off = want = null; running = false; draw(); $("pairup").hidden = !on; },
   };
 }

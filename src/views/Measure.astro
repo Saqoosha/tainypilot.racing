@@ -10,9 +10,9 @@ interface Props { lang: Lang }
 const { lang } = Astro.props, L = pick(lang), used = [...new Map(sets.flatMap((s) => s.openings).map((o) => [o.id, o])).values()];
 const how: [string, string, string][] = [
   ["yellow", L("Open", "開く"), L("Pick a flight from the list, or open a recording of your own. Your own file stays on your computer.", "一覧からフライトを選ぶか、自分の録画ファイルを開きます。自分のファイルは、お使いの PC の外に出ません。")],
-  ["cyan", L("Mark one pass", "1か所だけ印を付ける"), L("Go to the second time a lap starts. Stop at a frame that is easy to find again, for example when a post of the opening reaches the edge of the picture. Press M.", "2周目が始まる通過まで進めます。開口の柱が画面の端に来たときなど、あとでも見つけやすいコマで止めて、M を押します。")],
-  ["green", L("Find the other laps", "ほかの周を探す"), L("Press the button with this name. It marks the same view in the other laps, so you need not mark them all by hand. Where it is not sure, it shows the place: look, and mark it yourself. It does not find the first pass after takeoff: mark that one by hand, the first lap counts too. Mark all laps up to the end of the last one. The fastest three in a row are picked by themselves.", "同じ名前のボタンを押します。ほかの周の同じ見え方のコマに、自動で印が付きます。全部を手で付ける必要はありません。自信のない所は場所だけ出るので、見て自分で印を付けます。離陸して最初の通過は自動では見つからないので、手で付けてください。最初のラップも数えます。印は、最後の周の終わりまで全部付けます。いちばん速い連続3ラップは、自動で選ばれます。")],
-  ["red", L("Check", "確かめる"), L("Compare the pictures of the marks: they should all show the same place. Then see whether any opening was missed. You need not know the course: play slowly and press G at every opening.", "印の画像を見比べます。どれも同じ場所に見えれば大丈夫です。次に、抜けた開口がないかを見ます。コースを覚えていなくても、ゆっくり再生しながら、開口を通るたびに G を押すだけで確かめられます。")],
+  ["cyan", L("Line up the two videos", "2本の動画を合わせる"), L("Find a moment that you can see in both, and press “This is the same moment”. From then on both move together. A recording of your own has only one video: go on with step 3.", "両方で見分けられる瞬間を探して、「ここが同じ瞬間」を押します。そのあとは、2本が一緒に動きます。自分の録画は1本だけなので、次へ進んでください。")],
+  ["green", L("Press G at every opening", "開口を通るたびに G"), L("Play slowly and press G each time the drone passes an opening, from the first pass after takeoff to the end of the last lap. You need not know the course: the letters and the laps come by themselves. In a recording of your own, mark one pass with M and press “Find the other laps”.", "ゆっくり再生しながら、機体が開口を通るたびに G を押します。離陸後の最初の通過から、最後の周の終わりまで続けます。コースを覚えていなくても、文字とラップの印は自動で付きます。自分の録画では、1か所に M で印を付けて、「ほかの周を探す」を押します。")],
+  ["red", L("Line up the laps and check", "ラップの印をそろえて、確かめる"), L("Press “Line up the laps”: the marks move to the same view in every lap. Then compare the pictures. They should all show the same place; if one is off, move it with −1 or +1. Look closely at the first pass after takeoff, which often looks different. The fastest three in a row are picked by themselves.", "「ラップの印をそろえる」を押すと、どの周も同じ見え方のコマに印が動きます。そのあと、画像を見比べます。どれも同じ場所に見えれば大丈夫です。ずれていたら、−1 か +1 で動かします。離陸後の最初の通過は見え方が違うことが多いので、特によく見てください。いちばん速い連続3ラップは、自動で選ばれます。")],
 ];
 const NO = {
   gate: L("an opening was missed", "通過が抜けている"), cut: L("the recording is cut or not at real speed", "編集されているか、等速ではない"),
@@ -31,7 +31,9 @@ const T = {
   language: L("English", "Japanese"), withAi: L("with an AI", "AI で測定"), how: L("How", "測り方"), notes: L("Not sure about", "自信のない点"),
   copiedAi: L("Copied. Paste it to your AI.", "コピーしました。AI に貼り付けてください。"), uncopied: L("Your browser did not allow the copy. Please copy the text below.", "ブラウザがコピーを許可しませんでした。下の文章をコピーしてください。"),
   allowed: L("Allowed. Your AI goes on by itself. Its measurement is saved under your name, marked as made with an AI.", "許可しました。AI が続きを進めます。測定結果は、AI が測ったという印を付けて、あなたの名前で保存されます。"), refused: L("Not allowed. Nothing was sent.", "許可しませんでした。何も送られていません。"),
-  passed: L("Passed {o}", "{o} を通過"), moveIt: L("Move mark {n} here", "印 {n} をここへ動かす"), goThere: L("Go to it", "この位置へ"), lapsMade: L("Lap marks set. Now look at each one: all pictures should show the same place. Go to a mark, step to the right frame, and press “Move mark”.", "ラップの印を付けました。1つずつ見て、どの画像も同じ場所か確かめてください。ずれていたら、その位置へ行って、正しいコマまで動かし、「印をここへ動かす」を押します。"),
+  needThree: L("Mark three laps in a row first.", "先に、連続3ラップに印を付けてください。"), needAlign: L("Some lap marks are still rough. Press “Line up the laps”, or look at each one.", "まだ大まかなラップの印があります。「ラップの印をそろえる」を押すか、1つずつ確かめてください。"),
+  rough: L("rough", "大まか"), roughN: L("{n} lap marks came from G, so they are only roughly right.", "G で付けたラップの印が {n} 個あります。位置はまだ大まかです。"), isRight: L("This is right", "これで正しい"), takenOff: L("removed", "消した"),
+  passed: L("Passed {o}", "{o} を通過"), moveIt: L("Move mark {n} here", "印 {n} をここへ動かす"), goThere: L("Go to it", "この位置へ"),
   good: L("all in order", "順番どおり"), wrong: L("here {want} should come, pass {n}", "{n}番目は {want} のはず"), more: L("one pass too many, after pass {n}", "{n}番目のあとに、余分な通過"), none: L("nothing marked", "印なし"), at: L("Opening {o}, {s} s", "開口 {o}、{s} 秒"),
   lookingBetween: L("Looking for laps between the marks: {p}%", "印の間に別の周がないか調べています: {p}%"), noneBetween: L("No other lap found between the marks.", "印の間に、別の周は見つかりませんでした。"),
   tooShort: L("Lap {n} is much shorter than the others.", "ラップ{n}だけ、ほかよりずっと短くなっています。"), tooLong: L("Lap {n} is much longer than the others.", "ラップ{n}だけ、ほかよりずっと長くなっています。"), short: L("much shorter", "ずっと短い"), long: L("much longer", "ずっと長い"),
@@ -39,7 +41,7 @@ const T = {
   oneBefore: L("One lap before: {s} s", "1周前: {s} 秒"), oneAfter: L("One lap after: {s} s", "1周あと: {s} 秒"),
   between: L("Careful: between the marks the same view comes again. Probably two laps were taken for one, and the time is twice as long. Look at these places. If they are the same pass, mark them (M) too:", "注意: 印と印の間に、同じ見え方のコマがあります。2周を1周と数えていて、タイムが2倍になっている可能性があります。次の場所を見てください。同じ通過なら、そこにも印(M)を付けます。"),
   notSearched: L("The search for laps between the marks did not work. Please look yourself: does the same view come again between two marks?", "印の間の周を自動で調べられませんでした。印と印の間に、同じ見え方のコマがもう一度出てこないか、自分で見てください。"),
-  link: L("This is the same moment", "ここが同じ瞬間"), unlink: L("Take the link away", "リンクを外す"), linkHow: L("Find a moment that you can see in both, for example the first pass through S. Stop the drone's picture there, move the view from outside to the same moment with its own bar, the buttons here or by scrolling on it, and press “This is the same moment”.", "両方で見分けられる瞬間を探します。たとえば、最初に S を通るところです。機体の映像をそこで止め、外の映像も、専用のバーか下のボタン、またはスクロールで同じ瞬間まで動かして、「ここが同じ瞬間」を押します。"), linked: L("Both move together now. If they are a little apart, correct it with the buttons here.", "これで、2本が一緒に動きます。少しずれていたら、下のボタンで直せます。"),
+  link: L("This is the same moment", "ここが同じ瞬間"), unlink: L("Take the link away", "リンクを外す"), linkHow: L("First line up the two videos: stop the drone's picture at a moment that you can see in both, such as the first pass through an opening. Move the view from outside to the same moment with its bar, these buttons or by scrolling on it, and press “This is the same moment”. You can also skip this.", "まず、2本の動画を合わせます。最初に開口を通るところなど、両方で見分けられる瞬間で、機体の映像を止めます。外の映像を、バーか下のボタン、またはスクロールで同じ瞬間まで動かして、「ここが同じ瞬間」を押します。合わせずに進むこともできます。"), linked: L("Both videos move together. If they are a little apart, correct it here.", "2本は一緒に動きます。少しずれていたら、ここで直せます。"),
   checkedMarks: L("checked the marks", "印を確認"), markN: L("Mark {n}", "印 {n}"), loadingMarks: L("Loading the pictures…", "画像を読み込んでいます…"), sureCheck: L("If you go on, you see the marks of another. Then you can only check this flight, not measure it on your own. Go on?", "進むと、ほかの人が付けた印が見えます。このフライトは確認だけになり、自分で独立して測ることはできなくなります。進みますか。"),
   measureIt: L("Measure", "測る"), isMine: L("your own flight", "自分のフライト"), isDone: L("you have measured it", "測定済み"), noneOpen: L("No flight waits for a measurement right now.", "いま測定待ちのフライトはありません。"),
   no: NO, use: L("Use this time", "このタイムを使う"), pick: L("Please choose a reason.", "理由を選んでください。"),
@@ -105,38 +107,43 @@ const T = {
 
     <div class="w12 work" id="work" hidden>
       <Panel n={2} id="player" title={L("Video", "動画")} sub={L("ビデオ", "VIDEO")} flush>
-        <div id="stage2"><canvas id="view" width="16" height="9"></canvas><div id="slot"></div></div>
+        <div id="stage2"><div id="shot"><canvas id="view" width="16" height="9"></canvas><div id="flash" role="status" hidden></div></div><div id="slot"></div></div>
         <div class="ctl">
           <div id="bars">
             <div><b id="dvrname">{L("The drone's picture", "機体の映像")}</b><div class="bar"><input type="range" id="seek" min="0" max="0" value="0" step="1" aria-label={L("Position in the video", "動画の位置")} /><div id="ticks" aria-hidden="true"></div></div></div>
             <div id="outbar" hidden><label for="outseek">{L("View from outside", "外から撮った映像")} <span id="outsec"></span></label><input type="range" id="outseek" min="0" max="0" value="0" step="any" /></div>
           </div>
-          <p class="now"><b class="num" id="sec">0.000</b><small>s</small><span id="frame"></span></p>
-          <div class="keys">
-            <button class="btn" data-step="-10" aria-label={L("Back 10 frames", "10コマ戻る")}>−10</button>
-            <button class="btn" data-step="-1" aria-label={L("Back 1 frame", "1コマ戻る")}>−1</button>
-            <button class="btn" id="play">{T.play}</button>
-            <button class="btn" data-step="1" aria-label={L("Forward 1 frame", "1コマ進む")}>+1</button>
-            <button class="btn" data-step="10" aria-label={L("Forward 10 frames", "10コマ進む")}>+10</button>
-            <button class="btn yellow" id="mark">{L("Mark this frame", "このコマに印")}</button>
-            <button class="btn" id="movemark" hidden></button>
-          </div>
-          <div class="chips" role="group" aria-label={L("Speed", "速さ")}>{["0.1", "0.25", "0.5", "1"].map((s) => <button data-speed={s} aria-pressed={s === "0.5" ? "true" : "false"}>{s}×</button>)}</div>
-          <p><button class="btn" type="button" id="pairup" aria-pressed="false" hidden>{L("Both videos side by side", "2本の動画を並べる")}</button></p>
           <div id="pairbar" hidden>
             <p id="linksay" role="status"></p>
-            <div class="keys"><b>{L("View from outside", "外から撮った映像")}</b>{([[-1, "−1 s"], [-0.1, "−0.1 s"], [-1 / 60, "−1/60 s"], [1 / 60, "+1/60 s"], [0.1, "+0.1 s"], [1, "+1 s"]] as [number, string][]).map(([d, t]) => <button class="btn" type="button" data-out={d} aria-label={`${L("Move the view from outside", "外の映像を動かす")} ${t}`}>{t}</button>)}<button class="btn yellow" type="button" id="link" aria-pressed="false"></button></div>
+            <div class="keys">{([[-1, "−1 s"], [-0.1, "−0.1 s"], [-1 / 60, "−1/60 s"], [1 / 60, "+1/60 s"], [0.1, "+0.1 s"], [1, "+1 s"]] as [number, string][]).map(([d, t]) => <button class="btn" type="button" data-out={d} aria-label={`${L("Move the view from outside", "外の映像を動かす")} ${t}`}>{t}</button>)}<button class="btn yellow" type="button" id="link" aria-pressed="false"></button></div>
           </div>
-          <p class="note">{L("Keys: ← → or , . one frame, Shift + ← → ten frames, Space play, M mark. Scroll on the video to move through it. Marking does not stop the video.", "キー: ← → または , . で1コマ、Shift + ← → で10コマ、スペースで再生、M で印。動画の上でスクロールしても動かせます。印を付けても、再生は止まりません。")}</p>
-          <p class="note" id="gaps"></p>
+          <div id="drive">
+            <p class="now"><b class="num" id="sec">0.000</b><small>s</small><span id="frame"></span></p>
+            <div class="keys">
+              <button class="btn" data-step="-10" aria-label={L("Back 10 frames", "10コマ戻る")}>−10</button>
+              <button class="btn" data-step="-1" aria-label={L("Back 1 frame", "1コマ戻る")}>−1</button>
+              <button class="btn" id="play">{T.play}</button>
+              <button class="btn" data-step="1" aria-label={L("Forward 1 frame", "1コマ進む")}>+1</button>
+              <button class="btn" data-step="10" aria-label={L("Forward 10 frames", "10コマ進む")}>+10</button>
+            </div>
+            <div class="chips" role="group" aria-label={L("Speed", "速さ")}>{["0.1", "0.25", "0.5", "1"].map((s) => <button data-speed={s} aria-pressed={s === "0.5" ? "true" : "false"}>{s}×</button>)}</div>
+            <div class="keys">
+              <button class="btn yellow" id="mark">{L("Mark a lap (M)", "ラップの印 (M)")}</button>
+              <button class="btn" id="movemark" hidden></button>
+            </div>
+          </div>
           <div id="gates" hidden data-orders={JSON.stringify(Object.fromEntries(courses.map((c) => [c.id, letters(c)])))}>
-            <h3>{L("Openings passed (optional)", "通った開口(任意)")}</h3>
-            <p class="note">{L("You need not know the course: play slowly and press G each time the drone passes an opening. The letter comes by itself from the flying order. Then make laps out of them. If another opening was passed, press its letter instead; on a frame that has a mark, press again to take it back. These marks are not sent.", "コースを覚えていなくても使えます。ゆっくり再生しながら、開口を通るたびに G を押してください。文字は、通過の順番から自動で付きます。そのあと、ラップの印に変えられます。違う開口を通っていたら、その文字を押します。印のあるコマでもう一度押すと消えます。この印は送信されません。")}</p>
-            <p class="acts"><button type="button" class="btn yellow" id="passed"></button> <button type="button" class="btn" id="makelaps" hidden>{L("Make laps out of them", "ラップの印にする")}</button></p>
-            <div class="letters">{used.map((o) => <button type="button" class={o.color} data-open={o.id} aria-pressed="false">{o.id}</button>)}</div>
+            <div id="tag"><button type="button" class="btn yellow" id="passed"></button><div class="letters">{used.map((o) => <button type="button" class={o.color} data-open={o.id} aria-pressed="false">{o.id}</button>)}</div><button type="button" class="btn" id="makelaps" hidden>{L("Make laps out of them", "ラップの印にする")}</button></div>
             <ol id="gatelaps"></ol>
-            <p id="gatesay" role="status"></p>
           </div>
+          <div id="roughbox" hidden><p><b id="roughn"></b> {L("The program can put them on the same view in every lap.", "どの周も同じ見え方のコマになるように、自動でそろえられます。")}</p><p><button type="button" class="btn" id="align">{L("Line up the laps", "ラップの印をそろえる")}</button> <span id="roughsay" role="status"></span></p></div>
+          <details id="help">
+            <summary>{L("Keys and help", "キーと使い方")}</summary>
+            <p class="note">{L("Keys: ← → or , . one frame, Shift + ← → ten frames, Space play, G passed an opening, M mark a lap. Scroll on a video to move through it. Marking does not stop the video.", "キー: ← → または , . で1コマ、Shift + ← → で10コマ、スペースで再生、G で開口を通過、M でラップの印。動画の上でスクロールしても動かせます。印を付けても、再生は止まりません。")}</p>
+            <p class="note">{L("You need not know the course: play slowly and press G each time the drone passes an opening. The letter comes by itself from the flying order, and the first opening of the order also marks the lap. If another opening was passed, press its letter instead. On a frame that has a mark, press the letter again to take it back. The letters are only for you and are not sent.", "コースを覚えていなくても使えます。ゆっくり再生しながら、開口を通るたびに G を押してください。文字は通過の順番から自動で付き、順番の最初の開口では、ラップの印も一緒に付きます。違う開口を通っていたら、その文字を押します。印のあるコマで同じ文字をもう一度押すと消えます。開口の文字は自分で確かめるためのもので、送信されません。")}</p>
+          </details>
+          <p><button class="btn" type="button" id="pairup" aria-pressed="false" hidden>{L("Both videos side by side", "2本の動画を並べる")}</button></p>
+          <p class="note" id="gaps"></p>
         </div>
       </Panel>
       <Panel n={3} id="result" title={L("Times", "タイム")} sub={L("リザルト", "RESULT")} flush>
@@ -160,7 +167,7 @@ const T = {
       <Panel n={4} id="outview" title={L("View from outside", "外から撮った映像")} sub={L("アウトサイド", "OUTSIDE")} flush>
         <video id="outvideo" controls playsinline muted preload="metadata" aria-label={L("View from outside", "外から撮った映像")}></video>
         <p class="pad" id="outno" hidden>{L("This browser cannot play this video.", "このブラウザでは、この動画を再生できません。")} <a id="outget" href="#" download>{L("Download it", "ダウンロードする")}</a></p>
-        <p class="cap">{L("Check here that a drone flies this course, and that the course looks like the drawing. This video has its own clock: it does not move with the one above. If a screen in it changes between white and black, that is our clock: it changes once a second of real time, and blinks every ten.", "ここで、機体がこのコースを飛んでいるか、コースが図のとおりに見えるかを確かめます。この動画の時刻は、上の動画とは別です。一緒には動きません。白と黒が入れ替わる画面が映っていたら、それは時計です。実際の1秒ごとに入れ替わり、10秒ごとに点滅します。")}</p>
+        <p class="cap">{L("Check here that a drone flies this course, and that the course looks like the drawing. Until you line them up, it does not move with the drone's picture. If a screen in it changes between white and black, that is our clock: it changes once a second of real time, and blinks every ten.", "ここで、機体がこのコースを飛んでいるか、コースが図のとおりに見えるかを確かめます。2本を合わせるまでは、機体の映像と一緒には動きません。白と黒が入れ替わる画面が映っていたら、それは時計です。実際の1秒ごとに入れ替わり、10秒ごとに点滅します。")}</p>
       </Panel>
       <Panel n={5} id="order" title={L("Flying order", "通過の順番")} sub={L("オーダー", "ORDER")} flush>
         {courses.map((c) => <div data-course={c.id} hidden><Figure lang={lang} course={c} /></div>)}
@@ -205,7 +212,7 @@ const T = {
           <label><input type="checkbox" name="uncut" required /> <span>{L("The recording is uncut and at real speed.", "録画は編集なし、等速。")}</span></label>
           <label><input type="checkbox" name="autonomous" required /> <span>{L("I watched the view from outside: it shows a drone flying this course.", "外から撮った映像も見た。このコースを飛ぶ機体が映っている。")}</span></label>
           <p id="odd" role="status" hidden></p>
-          <p><button class="btn yellow" id="sendtime" disabled>{L("Send the time", "タイムを送る")}</button> <span class="note" id="needthree">{L("Mark three laps in a row first.", "先に、連続3ラップに印を付けてください。")}</span></p>
+          <p><button class="btn yellow" id="sendtime" disabled>{L("Send the time", "タイムを送る")}</button> <span class="note" id="needthree">{T.needThree}</span></p>
           <p class="or"><label for="why">{L("Or it does not count, because", "対象外にする場合の理由")}</label> <select id="why"><option value="">{L("choose", "選んでください")}</option>{Object.entries(NO).map(([k, t]) => <option value={k}>{t}</option>)}</select> <button class="btn" type="button" id="sendno">{L("Send", "送る")}</button></p>
         </form>
         <div id="takeoff" hidden>
@@ -228,20 +235,26 @@ const T = {
   #todolist :global(li) { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: center; justify-content: space-between; padding: 0.6rem 0; border-top: 1px solid var(--grey); } #todolist :global(.btn) { --py: 0.5rem; --px: 0.8rem; }
   .cmd { overflow-x: auto; background: var(--line); padding: 0.7rem 0.9rem; font: 400 0.875rem/1.5 var(--mono); white-space: nowrap; user-select: all; }
   .work:not([hidden]) { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gap); align-items: start; scroll-margin-top: 1rem; }
-  :global(.sidebyside) #work:not([hidden]) { grid-template-columns: minmax(0, 1fr); } :global(.sidebyside) #stage2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--ink); align-items: center; } #slot:empty { display: none; } #slot :global(#outvideo) { max-height: 56vh; } #pairbar { display: grid; gap: 0.6rem; } #pairbar[hidden], #pairup[hidden] { display: none; } #pairbar .keys { align-items: center; } #pairbar .keys b { margin-right: 0.4rem; } #outsec { font: 400 0.875rem/1 var(--mono); margin-left: 0.4rem; } #outbar[hidden], #dvrname { display: none; } :global(.sidebyside) #dvrname { display: block; } :global(.sidebyside) #bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.2rem; } #outbar label { font-weight: 800; } #outbar input { display: block; width: 100%; height: 1.5rem; margin: 0; accent-color: var(--ink); } #pairup[aria-pressed="true"] { background: var(--lime); }
+  :global(.sidebyside) #work:not([hidden]) { grid-template-columns: minmax(0, 1fr); } :global(.sidebyside) #stage2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--ink); align-items: center; } #slot:empty { display: none; } :global(.sidebyside) #view, #slot :global(#outvideo) { max-height: 37vh; } #pairbar { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; border: 3px solid var(--ink); background: var(--yellow); padding: 0.7rem 0.9rem; } #pairbar.linked { border: 0; background: none; padding: 0; } #pairbar:not(.linked) p { font-weight: 700; } #pairbar .btn { --py: 0.5rem; --px: 0.7rem; } #pairbar .btn:not(:hover) { background: #fff; } #pairbar #link:not(:hover) { background: var(--lime); } #pairbar[hidden], #pairup[hidden] { display: none; } #outsec { font: 400 0.875rem/1 var(--mono); margin-left: 0.4rem; } #outbar[hidden], #dvrname { display: none; } :global(.sidebyside) #dvrname { display: block; } :global(.sidebyside) #bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.2rem; } #outbar label { font-weight: 800; } #outbar input { display: block; width: 100%; height: 1.5rem; margin: 0; accent-color: var(--ink); } #pairup[aria-pressed="true"] { background: var(--lime); color: var(--ink); }
   #view { display: block; width: 100%; max-height: 56vh; object-fit: contain; background: var(--ink); }
   #outvideo { display: block; width: 100%; max-height: 56vh; background: var(--ink); } #outvideo[hidden] { display: none; } #side .pad { margin: 0; }
+  #shot { position: relative; } /* In the corner: the next opening may come before it is gone. */
+  #flash { position: absolute; left: 0.7rem; top: 0.7rem; display: flex; align-items: stretch; pointer-events: none; } #flash[hidden] { display: none; }
+  #flash :global(b) { min-width: 5rem; padding: 0.6rem 0.8rem; text-align: center; font: 900 3.5rem/1 var(--body); color: var(--ink); border: 4px solid var(--ink); } #flash :global(b.off) { background: #fff; text-decoration: line-through; } #flash :global(span) { display: flex; align-items: center; padding: 0 0.9rem; font: 900 1.25rem/1.2 var(--body); background: var(--ink); color: #fff; }
+  #drive { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; } #drive .btn { --py: 0.55rem; --px: 0.8rem; } #tag { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; } #passed { min-width: 11rem; }
+  #roughbox { background: var(--yellow); padding: 0.7rem 0.9rem; display: grid; gap: 0.5rem; } #roughbox[hidden] { display: none; } #roughbox .btn:not(:hover) { background: #fff; } #roughsay { font-weight: 700; margin-left: 0.6rem; }
+  #help summary { cursor: pointer; font-weight: 700; } #help p { margin-top: 0.5rem; }
+  :global(.sidebyside) #marks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); } #marks :global(.fine) { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; } #marks :global(.fine .btn) { --py: 0.4rem; --px: 0.7rem; font-size: 0.8125rem; }
   .ctl { padding: 0.9rem 1.1rem 0; display: grid; gap: 0.8rem; }
   .ctl p { margin: 0; }
   .bar { position: relative; padding-bottom: 0.6rem; }
   .bar input { width: 100%; margin: 0; accent-color: var(--ink); height: 1.5rem; }
   #ticks { position: absolute; left: 8px; right: 8px; bottom: 0; height: 0.6rem; }
   #ticks :global(i) { position: absolute; width: 4px; margin-left: -2px; height: 100%; background: var(--magenta); }
-  #gates { border-top: 1px solid var(--grey); padding: 0.9rem 0 1rem; display: grid; gap: 0.6rem; } #gates[hidden] { display: none; } #gates h3 { margin: 0; }
+  #gates { border-top: 1px solid var(--grey); padding: 0.8rem 0 0; display: grid; gap: 0.6rem; } #gates[hidden] { display: none; }
   .letters { display: flex; flex-wrap: wrap; gap: 0.5rem; } .letters button { width: 2.9rem; height: 2.9rem; font: 900 1.25rem/1 var(--body); color: var(--ink); border: 2px solid var(--ink); cursor: pointer; } .letters button[aria-pressed="true"] { outline: 3px solid var(--magenta); outline-offset: 2px; } .letters button[hidden] { display: none; }
-  #gates .acts { margin: 0; } #gatesay { font-weight: 700; } #gatesay:empty { display: none; }
   #view { overscroll-behavior: contain; }
-  #gatelaps { display: grid; gap: 0.5rem; } #gatelaps :global(li) { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; } #gatelaps :global(li > b) { margin-right: 0.4rem; } #gatelaps :global(button) { min-width: 1.75rem; height: 1.75rem; padding: 0; font: 800 0.875rem/1 var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--ink); cursor: pointer; } #gatelaps :global(button.bad) { background: var(--red); } #gatelaps :global(span) { margin-left: 0.4rem; font-size: 0.875rem; } #gatelaps :global(.ok) { font-weight: 800; }
+  #gatelaps { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; max-height: 9rem; overflow-y: auto; } #gatelaps:empty { display: none; } #gatelaps :global(li) { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; } #gatelaps :global(li > b) { margin-right: 0.4rem; } #gatelaps :global(button) { min-width: 1.75rem; height: 1.75rem; padding: 0; font: 800 0.875rem/1 var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--ink); cursor: pointer; } #gatelaps :global(button.bad) { background: var(--red); } #gatelaps :global(span) { margin-left: 0.4rem; font-size: 0.875rem; } #gatelaps :global(.ok) { font-weight: 800; }
   .now span { margin-left: 1.2rem; font: 400 0.875rem/1 var(--mono); color: var(--soft); }
   .btn:lang(ja), .btn { touch-action: manipulation; }
   #ref { margin: 0; } #refpic { display: block; width: 100%; background: var(--ink); } #ref figcaption { padding: 0.5rem 1.1rem 0; }
