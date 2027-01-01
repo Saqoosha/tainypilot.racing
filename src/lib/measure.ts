@@ -139,17 +139,26 @@ export function start(root: HTMLElement) {
     list(); await between(id);
   }
   /** Does the view of the marks come again between them? Then two laps were taken for one: every picture looks right, and the time is twice as long. */
-  let again: number[] | null = null;
+  let again: number[] | null = null, hints: number[] = [];
   async function between(id: number) {
-    const box = $("between"), say = (t: string, bad = false) => { box.textContent = t; box.classList.toggle("bad", bad); }; again = null; say(T.lookingBetween.replace("{p}", "0")); searching = true;
+    const box = $("between"), say = (t: string, bad = false) => { box.textContent = t; box.classList.toggle("bad", bad); }; again = null; hints = []; say(T.lookingBetween.replace("{p}", "0")); searching = true;
     try {
       looks ??= await small!((p) => say(T.lookingBetween.replace("{p}", String(p)))); if (id !== opened || !looks) return;
       const all = marks.map((m) => m.i), found = new Set<number>(); // from two of the marks: one alone may have a poor view
-      for (const i of [all[all.length >> 1], all[1] ?? all[0]]) for (const j of passes(looks, times, i, all).sure) if (j > all[0] && j < all.at(-1)! && ![...found].some((x) => Math.abs(times[x] - times[j]) < 0.3)) found.add(j);
+      for (const i of [all[all.length >> 1], all[1] ?? all[0]]) { const r = passes(looks, times, i, all); hints.push(...[...r.sure, ...r.maybe].filter((j) => j < all[0] || j > all.at(-1)!)); for (const j of r.sure) if (j > all[0] && j < all.at(-1)! && ![...found].some((x) => Math.abs(times[x] - times[j]) < 0.3)) found.add(j); }
       again = [...found].sort((a, b) => a - b); searching = false; list();
     } catch (e) { if (id === opened) { console.error(e); say(T.notSearched, true); } } finally { if (id === opened) searching = false; }
   }
+  /** A lap before the first mark and one after the last: whoever measured may have left them out, and nothing between the marks shows that. */
+  function ends() {
+    const laps = lapsOf(marks).map((l) => l.time).sort((a, b) => a - b), lap = laps[laps.length >> 1]; $("endsbox").hidden = !sent.checking || !lap; if (!lap) return;
+    $("ends").replaceChildren(...([[marks[0].t - lap, T.oneBefore], [marks.at(-1)!.t + lap, T.oneAfter]] as [number, string][]).filter(([t]) => t >= times[0] && t <= times.at(-1)!).map(([t, name]) => {
+      const i = hints.filter((j) => Math.abs(times[j] - t) < 0.2 * lap).sort((a, b) => Math.abs(times[a] - t) - Math.abs(times[b] - t))[0] ?? indexAt(t), b = document.createElement("button");
+      b.type = "button"; b.className = "btn"; b.textContent = name.replace("{s}", s3(times[i] - times[0])); b.onclick = () => { stop(); go(i); $("work").scrollIntoView({ block: "start" }); }; return b;
+    }));
+  }
   function betweens() {
+    ends();
     if (!again) return; const left = again.filter((i) => marks.every((m) => Math.abs(m.t - times[i]) > 0.25)), box = $("between"); box.textContent = left.length ? T.between : T.noneBetween; box.classList.toggle("bad", !!left.length);
     $("betweenlist").replaceChildren(...left.map((i) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = `${s3(times[i] - times[0])} s`; b.onclick = () => { stop(); go(i); $("work").scrollIntoView({ block: "start" }); }; return b; }));
   }
@@ -222,7 +231,7 @@ export function start(root: HTMLElement) {
   }
 
   async function open(title: string, source: () => Source) {
-    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; ref = undefined; small = undefined; looks = null; maybe = []; again = null; root.classList.remove("hide-times"); searching = false; auto(""); at = 0; shown = -1; name = title;
+    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; ref = undefined; small = undefined; looks = null; maybe = []; again = null; hints = []; root.classList.remove("hide-times"); searching = false; auto(""); at = 0; shown = -1; name = title;
     $("work").hidden = true; $("convert").hidden = true; say(T.reading);
     const fail = (t: string, convert = true) => { if (id === opened) { say(t); $("convert").hidden = !convert; } };
     try {

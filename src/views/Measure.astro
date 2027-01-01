@@ -34,6 +34,7 @@ const T = {
   passed: L("Passed {o}", "{o} を通過"), moveIt: L("Move mark {n} here", "印 {n} をここへ動かす"), goThere: L("Go to it", "この位置へ"), lapsMade: L("Lap marks set. Now look at each one: all pictures should show the same place. Go to a mark, step to the right frame, and press “Move mark”.", "ラップの印を付けました。1つずつ見て、どの画像も同じ場所か確かめてください。ずれていたら、その位置へ行って、正しいコマまで動かし、「印をここへ動かす」を押します。"),
   good: L("all in order", "順番どおり"), wrong: L("here {want} should come, pass {n}", "{n}番目は {want} のはず"), more: L("one pass too many, after pass {n}", "{n}番目のあとに、余分な通過"), none: L("nothing marked", "印なし"), at: L("Opening {o}, {s} s", "開口 {o}、{s} 秒"),
   lookingBetween: L("Looking for laps between the marks: {p}%", "印の間に別の周がないか調べています: {p}%"), noneBetween: L("No other lap found between the marks.", "印の間に、別の周は見つかりませんでした。"),
+  oneBefore: L("One lap before: {s} s", "1周前: {s} 秒"), oneAfter: L("One lap after: {s} s", "1周あと: {s} 秒"),
   between: L("Careful: between the marks the same view comes again. Probably two laps were taken for one, and the time is twice as long. Look at these places. If they are the same pass, mark them (M) too:", "注意: 印と印の間に、同じ見え方のコマがあります。2周を1周と数えていて、タイムが2倍になっている可能性があります。次の場所を見てください。同じ通過なら、そこにも印(M)を付けます。"),
   notSearched: L("The search for laps between the marks did not work. Please look yourself: does the same view come again between two marks?", "印の間の周を自動で調べられませんでした。印と印の間に、同じ見え方のコマがもう一度出てこないか、自分で見てください。"),
   link: L("This is the same moment", "ここが同じ瞬間"), unlink: L("Take the link away", "リンクを外す"), linkHow: L("Find a moment that you can see in both, for example the first pass through S. Stop the drone's picture there, move the view from outside to the same moment, and press “This is the same moment”.", "両方で見分けられる瞬間を探します。たとえば、最初に S を通るところです。機体の映像をそこで止め、外の映像も同じ瞬間まで動かして、「ここが同じ瞬間」を押します。"), linked: L("Both move together now. If they are a little apart, correct it with the buttons here.", "これで、2本が一緒に動きます。少しずれていたら、下のボタンで直せます。"),
@@ -174,6 +175,10 @@ const T = {
           <p>{L("The drone should be at the same place in each picture. If one is a frame off, move it with −1 or +1. Press a picture to see it in the video. The first lap after takeoff may look a little different.", "どの画像でも、機体が同じ場所にいるはずです。1コマずれていたら、−1 か +1 で動かします。画像を押すと、動画でその場所が見られます。離陸後の最初のラップは、少し違って見えることがあります。")}</p>
           <ol id="pairs"></ol>
           <p id="between" role="status"></p><p class="acts" id="betweenlist"></p>
+          <div id="endsbox" hidden>
+            <p><b>{L("Is a lap missing before the first mark or after the last one?", "最初の印の前か、最後の印のあとに、抜けたラップはありませんか。")}</b> {L("The first lap after takeoff counts too and is often left out. These buttons go one lap before and one lap after the marks. If the drone passes the first opening there and flies a whole lap, mark that pass (M).", "離陸して最初のラップも数えますが、よく抜けます。下のボタンで、印より1周前と1周あとへ飛べます。そこで最初の開口を通って、丸1周飛んでいたら、その通過に印(M)を付けてください。")}</p>
+            <p class="acts" id="ends"></p>
+          </div>
           <p>{L("Then check the openings with G, watch the view from outside, and send below.", "次に、G で開口を確かめ、外から撮った映像を見て、下から送ってください。")}</p>
         </div>
         <div id="aibox" hidden tabindex="-1">
@@ -244,7 +249,7 @@ const T = {
   #people :global(li) { padding: 0.5rem 0; border-bottom: 1px solid var(--line); } #people:empty, #cannot:empty, #sendsay:empty { display: none; }
   #people :global(.btn) { margin-left: 0.8rem; font-size: 0.75rem; --py: 0.5rem; --px: 0.7rem; }
   #aibox, #checkbox, #compare { scroll-margin-top: 1rem; } #checkbox:not([hidden]) { margin-top: 1.4rem; border: 3px solid var(--ink); padding: 1rem 1.1rem; } #checkbox h3 { margin-top: 0; } #checkbox p:last-child { margin-bottom: 0; } #compare { margin-top: 1.4rem; }
-  #between { font-weight: 700; } #between.bad { background: var(--red); padding: 0.7rem 0.9rem; } #betweenlist:empty { display: none; }
+  #between { font-weight: 700; } #between.bad { background: var(--red); padding: 0.7rem 0.9rem; } #betweenlist:empty { display: none; } #endsbox { margin: 1rem 0; } :global(.sidebyside) #refpic { max-width: 26rem; }
   #pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem; margin: 1rem 0; } #pairs :global(canvas) { display: block; width: 100%; height: auto; } #pairs :global(.pic) { display: block; width: 100%; padding: 0; border: 2px solid var(--ink); background: var(--ink); cursor: pointer; } #pairs :global(div) { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.4rem; } #pairs :global(b) { margin-right: auto; } #pairs :global(.btn) { --py: 0.5rem; --px: 0.8rem; }
   :global(.hide-times) #best, :global(.hide-times) #copyrow { display: none; }
   #aibrief { width: 100%; margin-top: 0.8rem; font: 400 0.8rem/1.5 var(--mono); padding: 0.8rem; border: 1.5px solid var(--ink); } #aibrief[hidden] { display: none; } #people :global(small) { display: block; line-height: 1.5; overflow-wrap: anywhere; }
