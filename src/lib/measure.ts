@@ -394,8 +394,9 @@ export function start(root: HTMLElement) {
     // The other video and the figure have arrows and space of their own; letters always mark.
     const on = e.target as HTMLElement; if (on.closest("select") || (on.closest("#side, #cubeslot") && (e.key === " " || e.key.length > 1))) return;
     const arrow = e.key === "ArrowLeft" || e.key === "," ? -1 : e.key === "ArrowRight" || e.key === "." ? 1 : 0;
-    if (arrow) { e.preventDefault(); stop(); go(at + arrow * (e.shiftKey ? 10 : 1)); }
-    else if (e.key === " " && !on.closest("button, a, label, input[type=checkbox]")) { e.preventDefault(); play(); }
+    if (arrow && both.chosen()) { e.preventDefault(); both.step(arrow * (e.shiftKey ? 10 : 1)); }
+    else if (arrow) { e.preventDefault(); stop(); go(at + arrow * (e.shiftKey ? 10 : 1)); }
+    else if (e.key === " " && !on.closest("button, a, label, input[type=checkbox]")) { e.preventDefault(); if (both.chosen()) both.toggle(); else play(); }
     else if (e.key.toLowerCase() === "m" && !e.repeat) mark();
     else if (e.key.toLowerCase() === "g" && !e.repeat) pass();
     else if (e.key.length === 1 && !e.repeat) openAt(e.key.toUpperCase());
