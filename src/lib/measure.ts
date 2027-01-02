@@ -305,6 +305,8 @@ export function start(root: HTMLElement) {
     $("copy").textContent = done; setTimeout(() => ($("copy").textContent = T.copy), 1500);
   }
 
+  /** A program waits for a yes: its box stays in sight, and nothing else asks for attention. */
+  const asked = () => { if ($("allow").hidden) return false; $("allow").scrollIntoView({ block: "center" }); return true; };
   async function open(title: string, source: () => Source) {
     const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; past = []; aligned = false; $("undo").hidden = true; ref = undefined; small = undefined; looks = null; maybe = []; again = null; hints = []; root.classList.remove("hide-times"); $("whose").hidden = true; searching = false; auto(""); at = 0; shown = -1; name = title;
     $("work").hidden = true; $("convert").hidden = true; say(T.reading);
@@ -343,7 +345,7 @@ export function start(root: HTMLElement) {
     if (id !== opened) return;
     const sp = spacing(times); step = sp.step;
     $("gaps").textContent = sp.gaps ? T.gaps.replace("{n}", String(sp.gaps)).replace("{ms}", (sp.longest * 1000).toFixed(0)) : T.even;
-    seek.max = String(times.length - 1); say(title); $("work").hidden = false; list(); go(0); $("work").scrollIntoView({ block: "start" });
+    seek.max = String(times.length - 1); say(title); $("work").hidden = false; list(); go(0); if (!asked()) $("work").scrollIntoView({ block: "start" });
   }
 
   /** The view from outside and the course, for a flight that somebody sent. */
@@ -365,6 +367,7 @@ export function start(root: HTMLElement) {
     const e = sent.flight!, video = (k: string) => new URL(`/api/entries/${encodeURIComponent(id)}/video/${k}`, location.href).href;
     beside(e.course_id, video("outside"));
     await open(`${e.course}: ${e.builder}, ${e.flown}`, () => remote(video("dvr")));
+    if (asked()) return;
     if (e.draft && !$("work").hidden) { $("draft").scrollIntoView({ block: "start" }); if (!e.draft.no) { await openings(-1); await take(e.draft.marks, "", false); } }
     else if (e.may && order.length && !$("work").hidden) lead.begin(root.classList.contains("sidebyside"));
   }
