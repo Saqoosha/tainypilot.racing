@@ -30,7 +30,7 @@ Agents run `/time-attack/send-flight.mjs` (`../tools/send-flight.ts`, built by `
 
 ## Measured by an AI
 
-A timer may let an AI of their own measure a flight. The lap timer gives the instructions (`../src/lib/measurer.ts`); the program is `/time-attack/measure-flight.mjs` (`../tools/measure-flight.ts`). It asks for leave like the upload does, but for one flight (`devices.entry`): then it may read the two videos and send one measurement for that person. It is not told the claimed time, the names of the files or who measured. What the AI says about itself is in `reports`. An AI counts like its person, but never settles a flight without somebody who measured without one (`src/verdict.ts`). It may say that a flight does not count only after its person agreed (`agreed`).
+A timer may let an AI of their own measure a flight. The lap timer gives the instructions (`../src/lib/measurer.ts`); the program is `/time-attack/measure-flight.mjs` (`../tools/measure-flight.ts`). It asks for leave like the upload does, but for one flight (`devices.entry`): then it may read the two videos and leave one measurement for that person (`drafts`). That counts for nothing and nobody else sees it. Its person opens the flight, looks at the pictures of the marks and of the openings, and sends it, corrected where needed (`confirmed`), or throws it away. It is not told the claimed time, the names of the files or who measured. What the AI says about itself is in `reports`. Checked like this it counts as a measurement of that person. Until 2 January 2027 an AI sent on its own; those measurements still never settle a flight without somebody else (`src/verdict.ts`).
 
 ## Checking instead of measuring
 

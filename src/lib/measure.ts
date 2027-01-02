@@ -19,8 +19,10 @@ export function start(root: HTMLElement) {
   let at = 0, shown = -1, busy = false, playing = 0, speed = 0.5, opened = 0, marks: Shot[] = [], ref: Shot | undefined;
   /** For the search: every frame as numbers, made once for a file. `maybe`: frames a person should look at. */
   let small: ((tell: (percent: number) => void) => Promise<Float32Array | null>) | undefined, looks: Float32Array | null = null, maybe: number[] = [], searching = false;
-  const cache = new Map<number, ImageBitmap>(), lead = guide(root, T), sent = review(T, () => ({ marks, step }), (m) => take(m), () => { if (!sent.flight?.may || sent.checking) lead.end(); }, async (m, name) => { await take(m, name); $("result").scrollIntoView({ block: "start" }); });
+  const cache = new Map<number, ImageBitmap>(), lead = guide(root, T), sent = review(T, () => ({ marks, step }), (m) => take(m), () => { if (!sent.flight?.may || sent.checking || sent.draft) lead.end(); }, async (m, name) => { await take(m, name, false); $("result").scrollIntoView({ block: "start" }); });
   const s3 = (t: number) => t.toFixed(3);
+  /** The marks came from somebody else or from an AI: their pictures are compared. */
+  const judging = () => sent.checking || !!sent.draft;
   /** One step back: everything that changes a mark keeps what was there before. */
   let past: { marks: Shot[]; opens: (Pass & { i: number })[] }[] = [], aligned = false;
   const keepPast = () => { past.push({ marks: marks.map((m) => ({ ...m })), opens: [...opens] }); if (past.length > 60) past.shift(); $("undo").hidden = false; };
@@ -38,7 +40,7 @@ export function start(root: HTMLElement) {
   }
   /** The pass at which a lap starts also marks the lap, and takes that mark back when it was no start after all. True: the marks have changed. */
   function starts() {
-    if (sent.checking) return false;
+    if (judging()) return false;
     const s = lapStarts(opens, order), n = marks.length; marks = marks.filter((m) => !m.rough || s.some((p) => p.i === m.i)); let change = marks.length !== n;
     const p = s.find((p) => p.i === shown); if (p && marks.every((m) => Math.abs(m.t - p.t) > 0.3)) { add(shown, view).rough = true; aligned = false; change = true; }
     return change;
@@ -171,9 +173,9 @@ export function start(root: HTMLElement) {
     pic.getContext("2d")!.drawImage(from, 0, 0, pic.width, pic.height);
     const m = { i, t: times[i], counts: true, pic, found }; marks.push(m); marks.sort((a, b) => a.i - b.i); return m;
   }
-  /** The marks of another, to be checked: they replace what is there. */
-  async function take(m: Mark[], of = "") {
-    const id = opened; stop(); marks = []; past = []; $("undo").hidden = true; ref = undefined; maybe = []; $("pairs").textContent = T.loadingMarks; root.classList.toggle("hide-times", !of); $("whose").hidden = !of; $("whose").textContent = T.whose.replace("{name}", of);
+  /** The marks of another, to be checked: they replace what is there. `of`: only looked at, with a name. */
+  async function take(m: Mark[], of = "", hide = true) {
+    const id = opened; stop(); marks = []; past = []; $("undo").hidden = true; ref = undefined; maybe = []; $("pairs").textContent = T.loadingMarks; root.classList.toggle("hide-times", hide); $("whose").hidden = !of; $("whose").textContent = T.whose.replace("{name}", of);
     const at = m.map((x) => indexAt(x.t)); let n = 0;
     for await (const w of sink!.canvasesAtTimestamps(at.map((i) => times[i]))) { if (id !== opened) return; const k = n++; if (w) add(at[k], w.canvas).counts = m[k].counts; }
     list(); if (!of) await between(id);
@@ -191,7 +193,7 @@ export function start(root: HTMLElement) {
   }
   /** A lap before the first mark and one after the last: whoever measured may have left them out, and nothing between the marks shows that. */
   function ends() {
-    const laps = lapsOf(marks).map((l) => l.time).sort((a, b) => a - b), lap = laps[laps.length >> 1]; $("endsbox").hidden = !sent.checking || !lap; if (!lap) return;
+    const laps = lapsOf(marks).map((l) => l.time).sort((a, b) => a - b), lap = laps[laps.length >> 1]; $("endsbox").hidden = !judging() || !lap; if (!lap) return;
     $("ends").replaceChildren(...([[marks[0].t - lap, T.oneBefore], [marks.at(-1)!.t + lap, T.oneAfter]] as [number, string][]).filter(([t]) => t >= times[0] && t <= times.at(-1)!).map(([t, name]) => {
       const i = hints.filter((j) => Math.abs(times[j] - t) < 0.2 * lap).sort((a, b) => Math.abs(times[a] - t) - Math.abs(times[b] - t))[0] ?? indexAt(t), b = document.createElement("button");
       b.type = "button"; b.className = "btn"; b.textContent = name.replace("{s}", s3(times[i] - times[0])); b.onclick = () => { stop(); go(i); $("work").scrollIntoView({ block: "start" }); }; return b;
@@ -204,7 +206,7 @@ export function start(root: HTMLElement) {
   }
   /** One picture for each mark, large enough to compare. */
   function pairs() {
-    if (!sent.checking) return;
+    if (!judging()) return;
     $("pairs").replaceChildren(...marks.map((m, k) => {
       const li = document.createElement("li"), pic = document.createElement("button"), c = document.createElement("canvas"), row = document.createElement("div"), b = document.createElement("b"); c.width = m.pic.width; c.height = m.pic.height; c.getContext("2d")!.drawImage(m.pic, 0, 0);
       pic.type = "button"; pic.className = "pic"; pic.setAttribute("aria-label", T.markN.replace("{n}", String(k + 1))); pic.append(c); pic.onclick = () => { stop(); go(m.i); $("work").scrollIntoView({ block: "start" }); }; b.textContent = T.markN.replace("{n}", String(k + 1)); row.append(b);
@@ -216,6 +218,20 @@ export function start(root: HTMLElement) {
     const id = opened, i = m.i + d; if (!sink || i < 0 || i >= times.length || marks.some((x) => x.i === i)) return;
     const w = await sink.getCanvas(times[i]); if (!w || id !== opened || !marks.includes(m)) return; keepPast();
     marks = marks.filter((x) => x !== m); const n = add(i, w.canvas); n.counts = m.counts; if (ref === m) ref = n; list();
+  }
+  /** One lap of an AI's measurement, opening by opening. It gives one lap; in the others each place is worked out from its share of the lap, so it can be some frames off. */
+  async function openings(lap: number) {
+    const d = sent.draft, id = opened, p = d?.passes ?? []; $("openbox").hidden = !p.length; if (!p.length || !sink) return;
+    const m = d!.marks.map((x) => x.t), own = m.reduce((b, t, i) => (i < m.length - 1 && Math.abs(t - p[0].t) < Math.abs(m[b] - p[0].t) ? i : b), 0), k = lap < 0 ? own : lap, scale = (m[k + 1] - m[k]) / (m[own + 1] - m[own]);
+    $("openlaps").replaceChildren(...m.slice(1).map((_, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = `${T.lap} ${i + 1}`; b.setAttribute("aria-pressed", String(i === k)); b.onclick = () => openings(i); return b; }));
+    const at = p.map((x) => indexAt(Math.max(times[0], m[k] + (x.t - m[own]) * scale))); opens = p.map((x, i) => ({ o: x.o, t: times[at[i]], i: at[i] })); gates(); label();
+    const cards: HTMLElement[] = []; let n = 0; $("opened").dataset.lap = `${id} ${k}`; $("opened").replaceChildren();
+    for await (const w of sink.canvasesAtTimestamps(at.map((i) => times[i]))) {
+      if (id !== opened || $("opened").dataset.lap !== `${id} ${k}`) return; const j = n++; if (!w) continue;
+      const li = document.createElement("li"), pic = document.createElement("button"), c = document.createElement("canvas"), b = document.createElement("b"); c.width = 400; c.height = Math.round((400 * w.canvas.height) / w.canvas.width); c.getContext("2d")!.drawImage(w.canvas, 0, 0, c.width, c.height);
+      b.textContent = p[j].o; b.className = openers.find((x) => x.dataset.open === p[j].o)?.className ?? ""; pic.type = "button"; pic.className = "pic"; pic.setAttribute("aria-label", T.at.replace("{o}", p[j].o).replace("{s}", s3(times[at[j]] - times[0]))); pic.append(c, b); pic.onclick = () => { stop(); go(at[j]); $("work").scrollIntoView({ block: "start" }); }; li.append(pic); cards.push(li);
+    }
+    $("opened").replaceChildren(...cards);
   }
   /** Looks for the passes that look like the compared mark and marks them. Unsure places are only shown. */
   async function search() {
@@ -349,7 +365,8 @@ export function start(root: HTMLElement) {
     const e = sent.flight!, video = (k: string) => new URL(`/api/entries/${encodeURIComponent(id)}/video/${k}`, location.href).href;
     beside(e.course_id, video("outside"));
     await open(`${e.course}: ${e.builder}, ${e.flown}`, () => remote(video("dvr")));
-    if (e.may && order.length && !$("work").hidden) lead.begin(root.classList.contains("sidebyside"));
+    if (e.draft && !$("work").hidden) { $("draft").scrollIntoView({ block: "start" }); if (!e.draft.no) { await openings(-1); await take(e.draft.marks, "", false); } }
+    else if (e.may && order.length && !$("work").hidden) lead.begin(root.classList.contains("sidebyside"));
   }
   const u = new URL(location.href), entry = u.searchParams.get("entry"), error = u.searchParams.get("error");
   const box = entry ? allowing(T as never, say, (c) => T.sendErrors[c] ?? T.sendErrors.other, entry) : null;
@@ -363,11 +380,11 @@ export function start(root: HTMLElement) {
     $("todo").hidden = false; const r = await fetch("/api/open");
     if (r.status === 401) { $<HTMLAnchorElement>("login").href = `/api/login?next=${encodeURIComponent(u.pathname)}`; $("login").hidden = false; return; }
     if (!r.ok) { $("todo").hidden = true; return; }
-    const { flights } = (await r.json()) as { flights: { id: string; course: string; builder: string; flown: string; mine: boolean; measured: boolean }[] };
+    const { flights } = (await r.json()) as { flights: { id: string; course: string; builder: string; flown: string; mine: boolean; measured: boolean; drafted: boolean }[] };
     $("todosay").textContent = flights.length ? "" : T.noneOpen;
     $("todolist").replaceChildren(...flights.map((f) => {
       const li = document.createElement("li"), s = document.createElement("span"), b = document.createElement("b"); b.textContent = f.course; s.append(b, ` ${f.builder}, ${f.flown}`); li.append(s);
-      if (f.mine || f.measured) li.append(f.mine ? T.isMine : T.isDone); else { const a = document.createElement("a"); a.className = "btn yellow"; a.href = `${u.pathname}?entry=${f.id}`; a.textContent = T.measureIt; li.append(a); }
+      if (f.mine || f.measured) li.append(f.mine ? T.isMine : T.isDone); else { const a = document.createElement("a"); a.className = "btn yellow"; a.href = `${u.pathname}?entry=${f.id}`; a.textContent = f.drafted ? T.checkIt : T.measureIt; li.append(a); }
       return li;
     }));
   }

@@ -22,7 +22,9 @@ export interface Entry {
 }
 /** "review": sent by an agent, waits for its person. Nobody else sees it. */
 export type Status = "draft" | "review" | "waiting" | "measuring" | "check" | "verified" | "rejected" | "withdrawn";
-export interface MeasuredRow { entry: string; user_id: string; user_name: string; marks: string; times: string; no: string | null; step: number; created: number; /** Measured by an AI: which one, how, and what it was not sure about. */ ai: string | null; method: string | null; notes: string | null; /** Did not measure, but checked the marks of another. */ checked: number; /** Had a flight on this course already when measuring. */ racer: number }
+export interface MeasuredRow { entry: string; user_id: string; user_name: string; marks: string; times: string; no: string | null; step: number; created: number; /** Measured by an AI: which one, how, and what it was not sure about. */ ai: string | null; method: string | null; notes: string | null; /** Did not measure, but checked the marks of another. */ checked: number; /** Had a flight on this course already when measuring. */ racer: number; /** An AI measured it, and its person looked at the pictures before sending. */ confirmed: number }
+/** What an AI has measured and its person has not sent yet. `created` names it: a newer one replaces it. */
+interface Draft { marks: string; times: string; no: string | null; step: number; passes: string; ai: string; method: string; notes: string; created: number }
 const OPEN: Status[] = ["waiting", "measuring"], SHOWN: Status[] = [...OPEN, "check", "verified", "rejected"], SQL_OPEN = "('waiting', 'measuring')";
 /** Why a flight does not count. The words for people are in discord.ts and in the page. */
 const NO = ["gate", "cut", "pilot", "size", "unclear"];
@@ -55,6 +57,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS taken (entry TEXT NOT NULL, user_id TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (entry, user_id))`,
   // Measurements that were made by an AI.
   `CREATE TABLE IF NOT EXISTS reports (entry TEXT NOT NULL, user_id TEXT NOT NULL, ai TEXT NOT NULL, method TEXT NOT NULL, notes TEXT NOT NULL, PRIMARY KEY (entry, user_id))`,
+  // What an AI has measured, until its person has looked at it and sends it. Nobody else sees it and it counts for nothing.
+  `CREATE TABLE IF NOT EXISTS drafts (entry TEXT NOT NULL, user_id TEXT NOT NULL, marks TEXT NOT NULL, times TEXT NOT NULL, no TEXT, step REAL NOT NULL, passes TEXT NOT NULL, ai TEXT NOT NULL, method TEXT NOT NULL, notes TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (entry, user_id))`,
+  // Measurements by an AI that its person has looked at before sending.
+  `CREATE TABLE IF NOT EXISTS confirmed (entry TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (entry, user_id))`,
   // Entries made by an agent: what it was not sure about, and the flight data (lib/log.ts) as JSON.
   `CREATE TABLE IF NOT EXISTS extras (entry TEXT PRIMARY KEY, unsure TEXT NOT NULL, log TEXT)`,
   // What the drone is made of (lib/drone.ts), as JSON.
@@ -102,6 +108,7 @@ export async function api(request: Request, env: Env): Promise<Response> {
     if (at.length === 4 && at[2] === "video" && (method === "GET" || method === "HEAD")) return await video(request, env, e, at[3]);
     if (at.length === 3 && at[2] === "measure" && method === "POST") return await measure(request, env, me, e);
     if (at.length === 3 && at[2] === "measure" && method === "DELETE") return await takeBack(env, me, e);
+    if (at.length === 3 && at[2] === "draft" && method === "DELETE") { await dropDraft(env, me, e); return json({}); }
     if (at.length === 4 && at[2] === "marks" && method === "GET") return await marksBy(env, me, e, at[3]);
     if (at.length === 3 && at[2] === "marks" && method === "POST") return await marksOf(env, me, e);
     if (at.length === 3 && at[2] === "decide" && method === "POST") return await decide(request, env, me, e);
@@ -169,7 +176,7 @@ async function agent(request: Request, env: Env, at: string[]) {
   if (e && at.length === 3 && at[2] === "done" && request.method === "POST") return await finish(request, env, e, true);
   throw new Stop(403, "agent");
 }
-/** Everything a program may do that was allowed to measure one flight: read what it needs for that, and send one measurement. */
+/** Everything a program may do that was allowed to measure one flight: read what it needs for that, and leave a measurement for its person to check. */
 async function measurer(request: Request, env: Env, me: Session, id: string, at: string[]) {
   const e = at[0] === "entries" && at[1] === id && (await entryOf(env, id)), get = request.method === "GET";
   if (!e) throw new Stop(403, "agent");
@@ -355,7 +362,7 @@ async function finish(request: Request, env: Env, e: Entry, byAgent = false) {
 }
 
 const entryOf = (env: Env, id: string) => env.DB.prepare("SELECT * FROM entries WHERE id = ?").bind(id).first<Entry>();
-const measuredOf = async (env: Env, id: string) => (await env.DB.prepare("SELECT m.*, r.ai, r.method, r.notes, (r.ai IS NULL AND EXISTS (SELECT 1 FROM looked l WHERE l.entry = m.entry AND l.user_id = m.user_id)) AS checked, EXISTS (SELECT 1 FROM entries o JOIN entries f ON f.id = m.entry WHERE o.user_id = m.user_id AND o.course = f.course AND o.created < m.created AND o.status NOT IN ('draft', 'review', 'withdrawn', 'rejected')) AS racer FROM measurements m LEFT JOIN reports r ON r.entry = m.entry AND r.user_id = m.user_id WHERE m.entry = ? ORDER BY m.created").bind(id).all<MeasuredRow>()).results;
+const measuredOf = async (env: Env, id: string) => (await env.DB.prepare("SELECT m.*, r.ai, r.method, r.notes, (r.ai IS NULL AND EXISTS (SELECT 1 FROM looked l WHERE l.entry = m.entry AND l.user_id = m.user_id)) AS checked, EXISTS (SELECT 1 FROM entries o JOIN entries f ON f.id = m.entry WHERE o.user_id = m.user_id AND o.course = f.course AND o.created < m.created AND o.status NOT IN ('draft', 'review', 'withdrawn', 'rejected')) AS racer, EXISTS (SELECT 1 FROM confirmed c WHERE c.entry = m.entry AND c.user_id = m.user_id) AS confirmed FROM measurements m LEFT JOIN reports r ON r.entry = m.entry AND r.user_id = m.user_id WHERE m.entry = ? ORDER BY m.created").bind(id).all<MeasuredRow>()).results;
 const timesOf = (e: Entry): Times => (e.final ? JSON.parse(e.final) : {});
 
 /**
@@ -419,7 +426,7 @@ async function mayNow(env: Env, me: Session, e: Entry) {
   // Without an answer from Discord nobody gets in. The page keeps the marks, so trying again costs nothing.
   if (!(await mayMeasure(env, me).catch((x) => { console.error(x); throw new Stop(503, "discord"); }))) throw new Stop(403, "role");
 }
-const judged = (r: MeasuredRow): Measured => ({ user_id: r.user_id, times: JSON.parse(r.times), no: r.no, step: r.step, ai: !!r.ai, checked: !!r.checked, racer: !!r.racer });
+const judged = (r: MeasuredRow): Measured => ({ user_id: r.user_id, times: JSON.parse(r.times), no: r.no, step: r.step, ai: !!r.ai && !r.confirmed, checked: !!r.checked, racer: !!r.racer });
 /** The marks of the first one who measured, for somebody who checks them instead of measuring. Not whose they are. Whoever gets them cannot measure on their own any more. */
 async function marksOf(env: Env, me: Session, e: Entry) {
   await mayNow(env, me, e);
@@ -427,7 +434,7 @@ async function marksOf(env: Env, me: Session, e: Entry) {
   if (rows.some((x) => x.user_id === me.id)) throw new Stop(409, "again");
   if (!r || !checkable(rows.map(judged), await bestOf(env, e))) throw new Stop(409, "uncheckable");
   await env.DB.prepare("INSERT OR IGNORE INTO looked (entry, user_id, created) VALUES (?, ?, ?)").bind(e.id, me.id, Date.now()).run();
-  return json({ marks: JSON.parse(r.marks) });
+  await dropDraft(env, me, e); return json({ marks: JSON.parse(r.marks) });
 }
 /** The marks that somebody sent, to look at them in the lap timer: one's own at any time, those of others when the flight is settled. */
 async function marksBy(env: Env, me: Session, e: Entry, user: string) {
@@ -435,28 +442,39 @@ async function marksBy(env: Env, me: Session, e: Entry, user: string) {
   if (user !== me.id && !["verified", "rejected"].includes(e.status) && !(e.status === "check" && me.id === env.DISCORD_OWNER_ID)) throw new Stop(403, "not-yours");
   return json({ marks: JSON.parse(r.marks) });
 }
+const draftOf = (env: Env, me: Session, e: Entry) => env.DB.prepare("SELECT * FROM drafts WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first<Draft>();
+const dropDraft = (env: Env, me: Session, e: Entry) => env.DB.prepare("DELETE FROM drafts WHERE entry = ? AND user_id = ?").bind(e.id, me.id).run();
+/** A person sends a measurement, or an AI leaves one for its person (`byAi`), who looks at it in the lap timer and sends it from there with `draft`. */
 async function measure(request: Request, env: Env, me: Session, e: Entry, byAi = false) {
   await mayNow(env, me, e); if (byAi && (await env.DB.prepare("SELECT 1 FROM looked WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first())) throw new Stop(409, "looked");
-  const b = (await request.json().catch(() => null)) as Record<string, unknown> | null, m = read(b), said = { ai: "", method: "", notes: "" }; let seen = "";
+  const b = (await request.json().catch(() => null)) as Record<string, unknown> | null, m = read(b), said = { ai: "", method: "", notes: "" }; let seen = "", passes: Pass[] = [];
   if (byAi) {
     if (!m.no && b!.size !== true) throw new Stop(400, "checks");
-    // An AI that had only run out of ideas once sent "unclear" on its own, and that counted against the flight.
-    if (m.no && b!.agreed !== true) throw new Stop(400, "agreed", "A \"no\" needs your human's yes first. Show them what you found. Then fetch measure-flight.mjs and the instructions again: they say how to send it.");
     if (!m.no) { // one lap opening by opening: an AI once took two laps for one and was sure of it
       const p = (Array.isArray(b!.passes) ? b!.passes : []).map((x): Pass => ({ o: String(x?.[0]), t: Number(x?.[1]) })), order = (await courseOf(env, e.course))!.public.order as string[];
       if (!p.length) throw new Stop(400, "passes", "passes: every opening of one lap is needed now. Fetch measure-flight.mjs and the instructions again.");
       const wrong = p.every((x) => Number.isFinite(x.t)) ? wholeLap(p, m.marks.map((x) => x.t), order) : "times are missing"; if (wrong) throw new Stop(400, "passes", `passes: ${wrong}.`);
-      seen = ` Openings of one lap: ${p.map((x) => `${x.o} ${x.t.toFixed(2)}`).join(", ")} s.`;
+      passes = p; seen = ` Openings of one lap: ${p.map((x) => `${x.o} ${x.t.toFixed(2)}`).join(", ")} s.`;
     }
     for (const [k, max] of [["ai", 80], ["method", 1000], ["notes", 1000]] as const) { said[k] = String(b![k] ?? "").replace(/\s+/g, " ").trim(); if (said[k].length > max || (k !== "notes" && !said[k])) throw new Stop(400, k); }
   }
+  if ((await measuredOf(env, e.id)).some((x) => x.user_id === me.id)) throw new Stop(409, "again");
+  if (byAi) {
+    await env.DB.prepare("INSERT OR REPLACE INTO drafts (entry, user_id, marks, times, no, step, passes, ai, method, notes, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(e.id, me.id, JSON.stringify(m.marks), JSON.stringify(m.times), m.no, m.step, JSON.stringify(passes), said.ai, said.method, (said.notes + seen).trim(), Date.now()).run();
+    return json({ draft: true });
+  }
+  const d = b!.draft == null ? null : await draftOf(env, me, e); if (b!.draft != null && d?.created !== b!.draft) throw new Stop(409, "draft"); // it was replaced while they looked
   // The report first: a measurement by an AI must never be seen as one by a person. If the measurement is refused, what is left here belongs to nothing.
-  if (byAi) { if ((await measuredOf(env, e.id)).some((x) => x.user_id === me.id)) throw new Stop(409, "again"); await env.DB.prepare("INSERT OR REPLACE INTO reports (entry, user_id, ai, method, notes) VALUES (?, ?, ?, ?, ?)").bind(e.id, me.id, said.ai, said.method, (said.notes + seen).trim()).run(); }
-  else await env.DB.prepare("DELETE FROM reports WHERE entry = ? AND user_id = ? AND NOT EXISTS (SELECT 1 FROM measurements m WHERE m.entry = reports.entry AND m.user_id = reports.user_id)").bind(e.id, me.id).run();
+  await env.DB.batch([
+    ...["reports", "confirmed"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ? AND user_id = ? AND NOT EXISTS (SELECT 1 FROM measurements m WHERE m.entry = ${t}.entry AND m.user_id = ${t}.user_id)`).bind(e.id, me.id)),
+    ...(d ? [env.DB.prepare("INSERT OR IGNORE INTO reports (entry, user_id, ai, method, notes) VALUES (?, ?, ?, ?, ?)").bind(e.id, me.id, d.ai, d.method, d.notes), env.DB.prepare("INSERT OR IGNORE INTO confirmed (entry, user_id) VALUES (?, ?)").bind(e.id, me.id)] : []),
+  ]);
   const put = await env.DB.prepare(`INSERT INTO measurements (entry, user_id, user_name, marks, times, no, step, created) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM entries WHERE id = ? AND status IN ${SQL_OPEN}) ON CONFLICT DO NOTHING`)
     .bind(e.id, me.id, me.name, JSON.stringify(m.marks), JSON.stringify(m.times), m.no, m.step, Date.now(), e.id).run();
   if (!put.meta.changes) throw new Stop(409, "again");
-  return await weigh(env, e, (rows, v) => `<@${me.id}>${byAi ? ", with an AI," : ""} ${rows.find((r) => r.user_id === me.id)?.checked ? "checked the marks of" : "measured"} this flight (${rows.length} of ${v.state === "open" ? v.need : rows.length}).`);
+  await dropDraft(env, me, e);
+  return await weigh(env, e, (rows, v) => `<@${me.id}>${d ? ", with an AI," : ""} ${rows.find((r) => r.user_id === me.id)?.checked ? "checked the marks of" : "measured"} this flight (${rows.length} of ${v.state === "open" ? v.need : rows.length}).`);
 }
 /**
  * Somebody takes their own measurement back, because their AI was not done or it was the wrong button. Only before it is settled, when they have seen no numbers,
@@ -466,7 +484,7 @@ async function takeBack(env: Env, me: Session, e: Entry) {
   const now = Date.now(), own = (t: string) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ? AND user_id = ? AND EXISTS (SELECT 1 FROM taken WHERE entry = ? AND user_id = ? AND created = ?)`).bind(e.id, me.id, e.id, me.id, now);
   const [done] = await env.DB.batch([
     env.DB.prepare(`INSERT INTO taken (entry, user_id, created) SELECT entry, user_id, ? FROM measurements WHERE entry = ? AND user_id = ? AND EXISTS (SELECT 1 FROM entries WHERE id = ? AND status IN ('waiting', 'measuring', 'check')) ON CONFLICT DO NOTHING`).bind(now, e.id, me.id, e.id),
-    own("measurements"), own("reports"), own("devices"), // the program that sent it must not send again without a new yes
+    own("measurements"), own("reports"), own("confirmed"), own("drafts"), own("devices"), // the program that sent it must not send again without a new yes
     // Three could not settle it: nobody but the organiser has seen numbers then. It is open again.
     env.DB.prepare("UPDATE entries SET status = 'measuring' WHERE id = ? AND status = 'check' AND EXISTS (SELECT 1 FROM taken WHERE entry = ? AND user_id = ? AND created = ?)").bind(e.id, e.id, me.id, now),
   ]);
@@ -501,7 +519,7 @@ async function bestOf(env: Env, e: Entry) {
 
 /** Writes a result and what the thread says about it: the result, and who measured what. `from`: the states it may come from. */
 async function settle(env: Env, e: Entry, to: Status, times: Times, reason: string | null, rows: MeasuredRow[], text?: string, ping = e.user_id, from: Status[] = OPEN) {
-  const who = rows.map((r) => { const t = JSON.parse(r.times) as Times; return `- <@${r.user_id}>${r.ai ? ", with an AI" : r.checked ? ", checked the marks" : ""}${r.racer ? ", races on this course too" : ""}: ${r.no ? `does not count, ${REASON[r.no]}` : `${s3(t["3"]!)} s`}`; });
+  const who = rows.map((r) => { const t = JSON.parse(r.times) as Times; return `- <@${r.user_id}>${r.ai ? `, with an AI${r.confirmed ? " and checked it" : ""}` : r.checked ? ", checked the marks" : ""}${r.racer ? ", races on this course too" : ""}: ${r.no ? `does not count, ${REASON[r.no]}` : `${s3(t["3"]!)} s`}`; });
   const head = text ?? (to === "verified" ? `**Verified: ${s3(times["3"]!)} s** for three laps in a row. <@${e.user_id}>\nOn the board: ${new URL(`/time-attack/${e.course}/`, env.SITE_URL).href}` : `**This flight does not count:** ${reasons(reason)}. <@${e.user_id}>`);
   const done = await env.DB.prepare(`UPDATE entries SET status = ?, final = ?, reason = ?, changed = changed + 1 WHERE id = ? AND status IN (${from.map(() => "?").join()})`)
     .bind(to, to === "verified" ? JSON.stringify(times) : null, reason, e.id, ...from).run();
@@ -533,18 +551,19 @@ async function mine(env: Env, me: Session) {
 }
 /** Every flight that still needs a measurement, for the list in the lap timer. Oldest first. */
 async function toMeasure(env: Env, me: Session) {
-  const r = await env.DB.prepare(`SELECT id, course_name, builder, flown, user_id, EXISTS (SELECT 1 FROM measurements m WHERE m.entry = entries.id AND m.user_id = ?) AS measured FROM entries WHERE status IN ${SQL_OPEN} ORDER BY created LIMIT 100`).bind(me.id).all<Entry & { measured: number }>();
-  return json({ flights: r.results.map((e) => ({ id: e.id, course: e.course_name, builder: e.builder, flown: e.flown, mine: e.user_id === me.id, measured: !!e.measured })) });
+  const r = await env.DB.prepare(`SELECT id, course_name, builder, flown, user_id, EXISTS (SELECT 1 FROM measurements m WHERE m.entry = entries.id AND m.user_id = ?) AS measured, EXISTS (SELECT 1 FROM drafts d WHERE d.entry = entries.id AND d.user_id = ?) AS drafted FROM entries WHERE status IN ${SQL_OPEN} ORDER BY created LIMIT 100`).bind(me.id, me.id).all<Entry & { measured: number; drafted: number }>();
+  return json({ flights: r.results.map((e) => ({ id: e.id, course: e.course_name, builder: e.builder, flown: e.flown, mine: e.user_id === me.id, measured: !!e.measured, drafted: !!e.drafted })) });
 }
 /** For the people who measure. The claimed time is left out on purpose: nobody should aim at it. */
 async function one(env: Env, me: Session, e: Entry) {
   const m = await measuredOf(env, e.id), owner = me.id === env.DISCORD_OWNER_ID, mine = e.user_id === me.id, measured = m.some((x) => x.user_id === me.id);
   // One's own are shown to oneself at any time: an AI may have made them. Until the flight is settled nobody sees numbers of others, also not the organiser, who may want to measure it too.
   const back = (OPEN.includes(e.status) || e.status === "check") && measured && !(await env.DB.prepare("SELECT 1 FROM taken WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first());
-  const open = OPEN.includes(e.status), rows = m.map((x) => ({ user: x.user_id, name: x.user_name, by_ai: !!x.ai, checked: !!x.checked, mine: x.user_id === me.id, ...((open || (e.status === "check" && !owner)) && x.user_id !== me.id ? {} : { times: JSON.parse(x.times), no: x.no, ai: x.ai, method: x.method, notes: x.notes }) }));
+  const open = OPEN.includes(e.status), rows = m.map((x) => ({ user: x.user_id, name: x.user_name, by_ai: !!x.ai, confirmed: !!x.confirmed, checked: !!x.checked, mine: x.user_id === me.id, ...((open || (e.status === "check" && !owner)) && x.user_id !== me.id ? {} : { times: JSON.parse(x.times), no: x.no, ai: x.ai, method: x.method, notes: x.notes }) }));
   // Discord may be down. Then the page lets people try, and the check at sending decides.
   const may = open && !mine && !measured && (await mayMeasure(env, me).catch((x) => (console.error(x), true)));
-  return json({ id: e.id, course: e.course_name, course_id: e.course, builder: e.builder, drone: e.drone, flown: e.flown, status: e.status, need: e.need, mine, measured, back, owner, may, looked: !!(await env.DB.prepare("SELECT 1 FROM looked WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first()), check: may && checkable(m.map(judged), await bestOf(env, e)), rows, times: timesOf(e), reason: e.reason });
+  const d = may ? await draftOf(env, me, e) : null, draft = d && { marks: JSON.parse(d.marks), times: JSON.parse(d.times), passes: JSON.parse(d.passes), no: d.no, ai: d.ai, method: d.method, notes: d.notes, created: d.created };
+  return json({ id: e.id, course: e.course_name, course_id: e.course, builder: e.builder, drone: e.drone, flown: e.flown, status: e.status, need: e.need, draft, mine, measured, back, owner, may, looked: !!(await env.DB.prepare("SELECT 1 FROM looked WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first()), check: may && checkable(m.map(judged), await bestOf(env, e)), rows, times: timesOf(e), reason: e.reason });
 }
 
 /** A verified flight as everybody may see it: no Discord ids, no names of the people who measured. */
@@ -613,7 +632,7 @@ async function withdraw(env: Env, e: Entry) {
   if (SHOWN.includes(e.status)) {
     await wipe(env, e);
     await env.DB.batch([
-      ...["files", "extras", "parts", "measurements", "reports", "looked", "taken", "outbox"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)),
+      ...["files", "extras", "parts", "measurements", "reports", "confirmed", "drafts", "looked", "taken", "outbox"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE entry = ?`).bind(e.id)),
       env.DB.prepare("UPDATE entries SET status = 'withdrawn', changed = changed + 1 WHERE id = ?").bind(e.id),
     ]);
   }

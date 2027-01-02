@@ -1,8 +1,8 @@
 // Lets an AI measure a flight of the tAInyPilot time attack for somebody with the timer role. Node 20 or later, no dependencies.
 //   node measure-flight.mjs get  --flight https://.../time-attack/measure/?entry=ID [--no-open]     fetches the two videos, the course and the time of every frame
-//   node measure-flight.mjs send --flight https://.../time-attack/measure/?entry=ID [--check]       checks measurement.json and sends it
+//   node measure-flight.mjs send --flight https://.../time-attack/measure/?entry=ID [--check]       checks measurement.json and leaves it on the site for its person, who looks at it and sends it
 // There is no password and no key: "get" shows a link, a person opens it, logs in and allows this program to measure this one flight. The permission is kept for six hours
-// in permission.json in the folder of the flight, and deleted after sending. How to measure is up to the AI; this program only does the times.
+// in permission.json in the folder of the flight, and deleted at the end. How to measure is up to the AI; this program only does the times.
 import { appendFileSync, createWriteStream, existsSync, mkdirSync, openAsBlob, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -11,12 +11,11 @@ import { parseArgs } from "node:util";
 import { ALL_FORMATS, BlobSource, EncodedPacketSink, Input } from "mediabunny";
 import { wholeLap } from "../src/lib/gates";
 import { bestRow, lapsOf, spacing } from "../src/lib/laps";
-import { Client, pause, stop } from "./client";
+import { Client, browse, pause, stop } from "./client";
 
 const HELP: Record<string, string> = {
   key: "The permission is over. Run \"get\" again; your human then allows it with a click.", device: "Nobody allowed it in time. Run the same command again for a new link.", busy: "Too many programs are asking right now. Try again in some minutes.",
   closed: "This flight is settled or gone. It needs no measurement any more.", "not-found": "There is no such flight.", again: "Your human has measured this flight already, or it was settled meanwhile.", looked: "Your human has seen the marks of another for this flight. An AI cannot measure it for them any more.", role: "Your human does not have the timer role on Discord.", own: "This is your human's own flight. Others have to measure it.",
-  agreed: "A \"no\" needs your human's yes first. Show them what you found, and wait. When they agree, add \"agreed\": true to measurement.json and send again.",
   checks: "gates, uncut, autonomous and size must all be true, or give \"no\".", three: "Three laps in a row that count are needed.", ai: "ai: who measured, 1 to 80 characters.", method: "method: how you measured, 1 to 1000 characters.", notes: "notes: at most 1000 characters.", discord: "Discord does not answer. Try again in a minute.",
 };
 const NO = ["gate", "cut", "pilot", "size", "unclear"], FIELDS = ["marks", "skip", "passes", "gates", "uncut", "autonomous", "size", "no", "agreed", "ai", "method", "notes"];
@@ -58,7 +57,7 @@ if (what === "get") {
   const m = json(at("measurement.json")) as Record<string, any>, strange = Object.keys(m).filter((k) => !FIELDS.includes(k)); if (strange.length) stop(`unknown fields: ${strange.join(", ")}. Known: ${FIELDS.join(", ")}`);
   for (const [k, max] of [["ai", 80], ["method", 1000], ["notes", 1000]] as const) { const v = m[k] ?? ""; if (typeof v !== "string" || v.trim().length > max || (k !== "notes" && !v.trim())) stop(HELP[k]); }
   const say = { ai: m.ai, method: m.method, notes: m.notes ?? "" }; let body: object;
-  if (m.no != null) { if (!NO.includes(m.no)) stop(`no: one of ${NO.join(", ")}`); if (!o.check && m.agreed !== true) stop(HELP.agreed); body = { ...say, no: m.no, agreed: true }; console.log(`The flight does not count: ${m.no}`); } else {
+  if (m.no != null) { if (!NO.includes(m.no)) stop(`no: one of ${NO.join(", ")}`); body = { ...say, no: m.no }; console.log(`The flight does not count: ${m.no}`); } else {
     if (![m.gates, m.uncut, m.autonomous, m.size].every((x) => x === true)) stop(HELP.checks);
     const t = await framesOf(at((json(at("flight.json")) as { files: { dvr: string } }).files.dvr)), n = m.marks as number[], skip = (m.skip ?? []) as number[];
     if (!Array.isArray(n) || n.length < 4 || n.length > 300 || !n.every((x, i) => Number.isInteger(x) && x >= 1 && x <= t.length && (!i || x > n[i - 1]))) stop(`marks: 4 to 300 frame numbers from frames.csv (1 to ${t.length}), each later than the one before`);
@@ -73,6 +72,7 @@ if (what === "get") {
   if (o.check) { console.log("Checked. Nothing was sent."); process.exit(0); }
   if (!site.pass) stop(HELP.key);
   await site.json(`entries/${id}/measure`, "POST", JSON.stringify(body)); rmSync(at("permission.json"), { force: true });
-  console.log("\nSENT. Your human's measurement of this flight is saved. Nobody sees the numbers before the flight is settled.");
+  const link = new URL(page); link.search = ""; link.searchParams.set("entry", id);
+  console.log(`\nREADY FOR YOUR HUMAN. Nothing counts yet: give them this link. They look at the pictures there and send the result themselves:\n${link.href}`); if (!o["no-open"]) browse(link.href);
 }
 function return_three(): never { return stop(HELP.three); }

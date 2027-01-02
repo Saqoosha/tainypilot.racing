@@ -28,10 +28,13 @@ const T = {
     check: L("The measurements differ. The organiser looks at them.", "測定結果が一致しません。主催者が確認します。"), verified: L("Verified: {t} s for three laps in a row.", "確定: 連続3ラップ {t} 秒。"),
     rejected: L("This flight does not count: {why}.", "このフライトは対象外です: {why}。"),
   },
-  language: L("English", "Japanese"), withAi: L("with an AI", "AI で測定"), how: L("How", "測り方"), notes: L("Not sure about", "自信のない点"),
+  language: L("English", "Japanese"), withAi: L("with an AI", "AI で測定"), withAiChecked: L("with an AI, and checked it", "AI で測定し、本人が確認"),
+  draftTime: L("{t} s for three laps in a row. Nothing is sent yet.", "連続3ラップ {t} 秒。まだ送られていません。"), draftNo: L("Your AI says that this flight does not count: {why}. Nothing is sent yet.", "AI の判断: このフライトは対象外({why})。まだ送られていません。"),
+  draftTodo: L("You only look at still pictures, so it does not matter how fast the drone is. Do the pictures of the laps show the same place? Does each lap go through the openings in order? Then send it below.", "見るのは静止画だけなので、機体がどれだけ速くてもかまいません。各ラップの画像は、同じ場所ですか。どのラップも、開口を順番に通っていますか。よければ、下から送ってください。"), draftNoTodo: L("Look at the place in the video yourself. If you agree, send the reason at the end. If not, throw this result away.", "その場所を、自分でも動画で見てください。同じ意見なら、下の理由のところから送ります。違うと思ったら、この結果を捨ててください。"),
+  sureDrop: L("Throw the result of your AI away? You can then measure this flight yourself or let your AI try again.", "AI の結果を捨てますか。そのあと、自分で測るか、もう一度 AI に測ってもらえます。"), checkIt: L("Check your AI's result", "AI の結果を確認"), how: L("How", "測り方"), notes: L("Not sure about", "自信のない点"),
   copiedAi: L("Copied. Paste it to your AI.", "コピーしました。AI に貼り付けてください。"), uncopied: L("Your browser did not allow the copy. Please copy the text below.", "ブラウザがコピーを許可しませんでした。下の文章をコピーしてください。"),
-  allowed: L("Allowed. Your AI goes on by itself. Its measurement is saved under your name, marked as made with an AI.", "許可しました。AI が続きを進めます。測定結果は、AI が測ったという印を付けて、あなたの名前で保存されます。"), refused: L("Not allowed. Nothing was sent.", "許可しませんでした。何も送られていません。"),
-  aiNow: L("The instructions are copied. Paste them to your AI, such as Claude Code or Codex, on this computer. It gives you a link where you allow it, measures in its own way and sends the result for you.", "指示文をコピーしました。この PC の AI(Claude Code や Codex など)に貼り付けてください。許可するためのリンクが届きます。あとは AI が自分のやり方で測って、結果を送ります。"), aiByHand: L("Copying did not work. Copy the text at the end of the page and paste it to your AI.", "コピーできませんでした。ページの最後にある指示文をコピーして、AI に貼り付けてください。"),
+  allowed: L("Allowed. Your AI goes on by itself. When it is done, it gives you a link to this page: you look at its pictures here and send the result yourself.", "許可しました。AI が続きを進めます。終わると、このページへのリンクが届きます。ここで画像を確かめてから、自分で結果を送ってください。"), refused: L("Not allowed. Nothing was sent.", "許可しませんでした。何も送られていません。"),
+  aiNow: L("The instructions are copied. Paste them to your AI, such as Claude Code or Codex, on this computer. It gives you a link where you allow it, measures in its own way and shows you its result here, before you send it.", "指示文をコピーしました。この PC の AI(Claude Code や Codex など)に貼り付けてください。許可するためのリンクが届きます。あとは AI が自分のやり方で測ります。結果はここに届くので、確かめてから送ってください。"), aiByHand: L("Copying did not work. Copy the text at the end of the page and paste it to your AI.", "コピーできませんでした。ページの最後にある指示文をコピーして、AI に貼り付けてください。"),
   guideStep: L("Step {n} of {of}", "手順 {n} / {of}"),
   guide: [
     [L("Bring both videos to the same moment", "2本の動画を、同じ瞬間に合わせる"), L("Stop the drone’s picture at a moment that you can see in both, such as the first pass through the cube. Then click the view from outside and move it to that moment with ← →, its bar or the buttons here. Press the green button.", "最初にキューブを通るところなど、両方で見分けられる瞬間で、機体の映像を止めます。次に外の映像をクリックして、← → かバー、下のボタンで同じ瞬間まで動かします。できたら緑のボタンを押します。"), L("Skip this step", "この手順を飛ばす")],
@@ -65,6 +68,7 @@ const T = {
     role: L("You do not have the timer role on Discord.", "Discord のタイマーのロールがありません。"), again: L("You have measured this flight, or it was settled meanwhile. Please reload the page.", "測定済みか、その間に結果が確定しました。ページを開き直してください。"),
     own: L("This is your own flight. Others measure it.", "これはあなたのフライトです。ほかの人が測ります。"), device: L("This link does not work any more. Ask your AI to run its command again; it then gives you a new link.", "このリンクは、もう使えません。AI に、コマンドをもう一度実行するよう頼んでください。新しいリンクが届きます。"),
     uncheckable: L("This flight has to be measured on its own. Please mark the laps yourself.", "このフライトは、独立した測定が必要です。自分でラップに印を付けてください。"), looked: L("You have seen the marks of another for this flight. An AI of yours cannot measure it any more; please check the marks yourself.", "このフライトでは、ほかの人の印をもう見ています。AI に測ってもらうことはできません。自分で印を確認してください。"),
+    draft: L("Your AI has sent a newer result meanwhile. Please reload the page.", "その間に、AI から新しい結果が届きました。ページを開き直してください。"),
     once: L("You have taken a measurement of this flight back before. That works only once.", "このフライトの測定は、前に取り消しています。取り消せるのは1回だけです。"),
     closed: L("This flight is settled already.", "このフライトは、もう結果が出ています。"), checks: L("Please tick all three boxes, or send that the flight does not count.", "3つすべてにチェックを入れるか、対象外として送ってください。"),
     three: L("Three laps in a row are needed.", "連続3ラップが必要です。"), login: L("Please log in again.", "もう一度ログインしてください。"), other: L("Something went wrong. Please try again.", "うまくいきませんでした。もう一度お試しください。"),
@@ -97,14 +101,14 @@ const T = {
         <p class="l"><a href={path(lang, "/time-attack/")}>{L("Time attack", "タイムアタック")}</a></p>
         <h1>{L("Lap timer", "タイムを測る")}</h1>
         <p>{L("Measure lap times from a flight video, frame by frame.", "フライトの動画から、1コマ単位でラップタイムを測ります。")}</p>
-        <p class="acts"><label class="btn yellow pick">{L("Open a video", "動画を開く")}<input type="file" id="file" accept="video/*,.mkv,.ts,.mov,.mp4" /></label> <a class="btn" id="login" href="/api/login" hidden>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn yellow" id="checkjump" href="#checkbox" hidden>{L("Check the marks of another", "ほかの人の印を確認")}</a> <a class="btn yellow" id="aijump" href="#aibox" hidden>{L("Let your AI measure it", "AI に測ってもらう")}</a> <a class="btn" id="outside" href="#outview" hidden>{L("View from outside", "外から撮った映像")}</a></p>
+        <p class="acts"><label class="btn yellow pick">{L("Open a video", "動画を開く")}<input type="file" id="file" accept="video/*,.mkv,.ts,.mov,.mp4" /></label> <a class="btn" id="login" href="/api/login" hidden>{L("Log in with Discord", "Discord でログイン")}</a> <a class="btn yellow" id="draftjump" href="#draft" hidden>{L("Check what your AI measured", "AI の結果を確認")}</a> <a class="btn yellow" id="checkjump" href="#checkbox" hidden>{L("Check the marks of another", "ほかの人の印を確認")}</a> <a class="btn yellow" id="aijump" href="#aibox" hidden>{L("Let your AI measure it", "AI に測ってもらう")}</a> <a class="btn" id="outside" href="#outview" hidden>{L("View from outside", "外から撮った映像")}</a></p>
         <p id="say" role="status"></p>
         <div id="todo" hidden>
           <h2>{L("Flights to measure", "測定待ちのフライト")}</h2>
           <p id="todosay">{L("Log in with Discord to see them.", "Discord でログインすると表示されます。")}</p>
           <ul id="todolist"></ul>
         </div>
-        <Allow lang={lang} title={L("Your AI wants to measure this flight", "AI がこのフライトを測ろうとしています")} text={L("Allow it only if you started this yourself and your AI shows the same code. For six hours it can then download the two videos of this flight and send one measurement under your name. What it sends counts as your measurement. Until the flight is settled you can take it back once.", "自分で始めた場合だけ許可してください。AI が出したコードと同じか、確かめてください。許可すると、6時間のあいだ、このフライトの動画2本をダウンロードして、あなたの名前で測定結果を1回送れます。AI が送った結果は、あなたの測定として数えます。結果が確定するまでなら、1回だけ取り消せます。")} />
+        <Allow lang={lang} title={L("Your AI wants to measure this flight", "AI がこのフライトを測ろうとしています")} text={L("Allow it only if you started this yourself and your AI shows the same code. For six hours it can then download the two videos of this flight and leave its result here for you. It counts only after you have looked at it and sent it yourself.", "自分で始めた場合だけ許可してください。AI が出したコードと同じか、確かめてください。許可すると、6時間のあいだ、このフライトの動画2本をダウンロードして、測定結果をここに届けられます。結果は、あなたが確かめて自分で送るまで、数えません。")} />
         <div id="convert" hidden>
           <p>{L("AVI files and some codecs do not open in a browser. This ffmpeg command makes an MP4 and keeps the time of every frame:", "AVI や一部のコーデックは、ブラウザで開けません。次の ffmpeg コマンドで、各コマの時刻を保ったまま MP4 に変換できます。")}</p>
           <p class="cmd"><code>ffmpeg -i input.avi -fps_mode passthrough -c:v libx264 -crf 18 -pix_fmt yuv420p output.mp4</code></p>
@@ -197,13 +201,20 @@ const T = {
         <ul id="people"></ul>
         <p id="cannot"></p>
         <div id="backbox" hidden>
-          <p>{L("Sent by mistake, or your AI was not done? Until the flight is settled you can take your measurement back once and measure again. The thread on Discord will show that you did.", "間違えて送ったときや、AI が途中で送ってしまったときは、結果が確定するまでなら1回だけ取り消して、測り直せます。取り消したことは Discord のスレッドに残ります。")}</p>
+          <p>{L("Sent by mistake? Until the flight is settled you can take your measurement back once and measure again. The thread on Discord will show that you did.", "間違えて送ったときは、結果が確定するまでなら1回だけ取り消して、測り直せます。取り消したことは Discord のスレッドに残ります。")}</p>
           <p><button class="btn" type="button" id="backgo">{L("Take my measurement back", "自分の測定を取り消す")}</button></p>
         </div>
         <div id="checkbox" hidden>
           <h3>{L("Quick way: check the marks of another", "早い方法: ほかの人の印を確認する")}</h3>
           <p>{L("Somebody has measured this flight. You can check their marks instead of starting from nothing: a few minutes. You do not see the times.", "このフライトは、もう誰かが測っています。最初から測る代わりに、その印を確認するだけでもかまいません。数分で終わります。タイムは見えません。")}</p>
           <p><button class="btn yellow" type="button" id="checkgo">{L("Check the marks", "印を確認する")}</button></p>
+        </div>
+        <div id="draft" hidden>
+          <h3>{L("Your AI has measured this flight", "AI がこのフライトを測りました")}</h3>
+          <p><b id="draftsay"></b></p>
+          <p id="drafttodo"></p>
+          <p class="note" id="drafthow"></p>
+          <p><button class="btn" type="button" id="draftdrop">{L("Throw this result away", "この結果を捨てる")}</button></p>
         </div>
         <div id="compare" hidden>
           <h3>{L("Do all pictures show the same place?", "どの画像も同じ場所ですか")}</h3>
@@ -214,11 +225,17 @@ const T = {
             <p><b>{L("Is a lap missing before the first mark or after the last one?", "最初の印の前か、最後の印のあとに、抜けたラップはありませんか。")}</b> {L("The first lap after takeoff counts too and is often left out. These buttons go one lap before and one lap after the marks. If the drone passes the first opening there and flies a whole lap, mark that pass (M).", "離陸して最初のラップも数えますが、よく抜けます。下のボタンで、印より1周前と1周あとへ飛べます。そこで最初の開口を通って、丸1周飛んでいたら、その通過に印(M)を付けてください。")}</p>
             <p class="acts" id="ends"></p>
           </div>
-          <p>{L("Then check the openings with G, watch the view from outside, and send below.", "次に、G で開口を確かめ、外から撮った映像を見て、下から送ってください。")}</p>
+          <div id="openbox" hidden>
+            <h3>{L("Does each lap go through the openings in order?", "どのラップも、開口を順番に通っていますか")}</h3>
+            <p>{L("One picture for each opening. Your AI gave one lap; in the other laps the places are calculated and can be some frames off. Press a picture to see it in the video, with the cube beside it.", "開口ごとに画像が1枚あります。AI が出したのは1周分です。ほかの周の位置は計算なので、数コマずれることがあります。画像を押すと、キューブの図と一緒に動画で見られます。")}</p>
+            <div class="chips" id="openlaps" role="group" aria-label={L("Lap", "ラップ")}></div>
+            <ol id="opened"></ol>
+          </div>
+          <p id="thenopen">{L("Then check the openings with G, watch the view from outside, and send below.", "次に、G で開口を確かめ、外から撮った映像を見て、下から送ってください。")}</p>
         </div>
         <div id="aibox" hidden tabindex="-1">
           <h3>{L("Let your own AI measure it", "自分の AI に測ってもらう")}</h3>
-          <p>{L("Copy the instructions and paste them to an AI that can use your computer, such as Claude Code or Codex. It measures in its own way, and you allow it with one click. Its result counts as your measurement. Every flight also needs at least one person who measures without an AI.", "指示文をコピーして、お使いの PC を操作できる AI(Claude Code や Codex など)に貼り付けてください。測り方は AI が自分で決めます。許可は1回クリックするだけです。結果は、あなたの測定として数えます。ただし、どのフライトにも、AI を使わずに測る人が少なくとも1人必要です。")}</p>
+          <p>{L("Copy the instructions and paste them to an AI that can use your computer, such as Claude Code or Codex. It measures in its own way, and you allow it with one click. It then shows you its pictures here. You look at them and send the result, and it counts as your measurement.", "指示文をコピーして、お使いの PC を操作できる AI(Claude Code や Codex など)に貼り付けてください。測り方は AI が自分で決めます。許可は1回クリックするだけです。終わると、結果の画像がここに出ます。確かめてから送ると、あなたの測定として数えます。")}</p>
           <p class="acts"><button class="btn" type="button" id="aicopy">{L("Copy the instructions", "指示文をコピー")}</button> <b id="aisay" role="status"></b></p>
           <textarea id="aibrief" readonly hidden rows="12" aria-label={L("Instructions for the AI", "AI への指示文")}></textarea>
         </div>
@@ -298,6 +315,8 @@ const T = {
   #marks :global(.del) { font: inherit; font-size: 0.875rem; color: inherit; background: none; border: 0; min-height: 1.75rem; padding: 0; text-decoration: underline; cursor: pointer; }
   #people :global(li) { padding: 0.5rem 0; border-bottom: 1px solid var(--line); } #people:empty, #cannot:empty, #sendsay:empty { display: none; }
   #people :global(.btn) { margin-left: 0.8rem; font-size: 0.75rem; --py: 0.5rem; --px: 0.7rem; }
+  #draft { scroll-margin-top: 1rem; } #draft:not([hidden]) { margin-top: 1.4rem; border: 3px solid var(--ink); background: var(--yellow); padding: 1rem 1.1rem; } #draft h3 { margin-top: 0; } #draft p:last-child { margin-bottom: 0; } #drafthow { overflow-wrap: anywhere; } #draft .btn:not(:hover) { background: #fff; }
+  #opened { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 11rem), 1fr)); gap: 0.7rem; margin: 1rem 0; } #opened :global(.pic) { position: relative; display: block; width: 100%; padding: 0; border: 2px solid var(--ink); background: var(--ink); cursor: pointer; } #opened :global(canvas) { display: block; width: 100%; height: auto; } #opened :global(b) { position: absolute; left: 0; top: 0; min-width: 2rem; padding: 0.2rem 0.5rem; background: var(--yellow); color: var(--ink); }
   #aibox, #checkbox, #compare { scroll-margin-top: 1rem; } #checkbox:not([hidden]) { margin-top: 1.4rem; border: 3px solid var(--ink); padding: 1rem 1.1rem; } #checkbox h3 { margin-top: 0; } #checkbox p:last-child { margin-bottom: 0; } #compare { margin-top: 1.4rem; }
   #whose { margin: 0; font-weight: 700; background: var(--lime); } #whose[hidden] { display: none; }
   #odd { background: var(--yellow); padding: 0.7rem 0.9rem; font-weight: 700; margin-top: 1.1rem; } #marks :global(.far) { background: var(--yellow); border: 1.5px solid var(--ink); padding: 0 0.35rem; font-size: 0.875rem; }

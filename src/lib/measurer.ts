@@ -4,7 +4,7 @@ export function measuring(b: Job) {
   const site = new URL(b.flight).origin;
   return `# Task: measure the laps of a drone flight from its video
 
-The tAInyPilot time attack is a public board for small drones that are flown by an AI their owner built. Each flight is measured by several people who do not know each other's result; when they agree, the time counts. I am one of them, and you measure this flight for me. Your result goes out under my name, marked as made with an AI.
+The tAInyPilot time attack is a public board for small drones that are flown by an AI their owner built. Each flight is measured by several people who do not know each other's result; when they agree, the time counts. I am one of them, and you measure this flight for me. I look at your pictures before I send the result under my name, marked as made with an AI.
 
 Talk to me in ${b.language}. Write the measurement in English.
 
@@ -24,7 +24,7 @@ Talk to me in ${b.language}. Write the measurement in English.
 
 2. Fetch the flight:
    node measure-flight.mjs get --flight "${b.flight}"
-   Run this in the background and write its output to a file. It prints a link within seconds (and opens it in my browser) and then waits up to 15 minutes, so read the file after a few seconds, not when the program has ended. Show me the link and the code right away; I log in there and press "Allow". My permission is for this one flight, for six hours. The program keeps it in permission.json and deletes it after sending; leave that file alone.
+   Run this in the background and write its output to a file. It prints a link within seconds (and opens it in my browser) and then waits up to 15 minutes, so read the file after a few seconds, not when the program has ended. Show me the link and the code right away; I log in there and press "Allow". My permission is for this one flight, for six hours. The program keeps it in permission.json and deletes it at the end; leave that file alone.
 
    You get a folder flight-... where you ran it, with
    - dvr.*: the drone's own picture, from takeoff to landing. The laps are measured here.
@@ -68,13 +68,14 @@ Talk to me in ${b.language}. Write the measurement in English.
    - skip: numbers of your marked laps (1 is the first between your marks, not the first one flown) that do not count, for example with a missed opening
    - If the flight as a whole does not count, leave out marks, skip, passes and the four checks and give "no" instead: "gate" (an opening was missed in too many laps), "cut" (cut or not at real speed), "pilot" (a person flew), "size" (the course has the wrong size) or "unclear" (the passes cannot be seen well enough). Say why in notes.
      "unclear" is about the video, not about you: a careful person could not tell either. If you are stuck or run out of time, send nothing and tell me how far you came.
-     Any "no" needs my yes first. Show me what you found, with the frames that show it, and wait. When I agree, add "agreed": true to measurement.json and send it. Never add it on your own.
+     A "no" speaks against somebody's flight. Write the frames that show it into notes, so that I can look at them.
 
-7. Go back to the folder of the program. Check it, then send it:
+7. Go back to the folder of the program. Check it, then hand it over to me:
    node measure-flight.mjs send --flight "${b.flight}" --check
    node measure-flight.mjs send --flight "${b.flight}"
-   You can send a measurement only once. If you are not sure enough to stand by it, do not send it: show me what you have.
+   This sends nothing to the others. It puts your result on my page of the flight and prints the link (and opens it in my browser). I look at the pictures of your marks and of the openings there, and I send it. Never press a button on that page for me. If I find something wrong, a new permission (step 2) lets you hand over a new result, which replaces the old one.
+   If you are not sure enough to stand by it, do not hand it over: show me what you have.
 
-8. Tell me in a few lines what you measured, how, and what I should look at myself.
+8. Give me the link, and tell me in a few lines what you measured, how, and what I should look at most closely.
 `;
 }

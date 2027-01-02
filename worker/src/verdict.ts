@@ -1,7 +1,7 @@
 // When do measurements settle a flight? Pure functions, tested by test/verdict.test.ts.
 export type Times = Partial<Record<"1" | "3" | "10", number>>;
 /** `no`: why the flight does not count, or null. `step`: the time between two frames of the recording. */
-export interface Measured { user_id: string; times: Times; no: string | null; step: number; /** Measured by an AI for this person. */ ai?: boolean; /** Looked at the marks of another and agreed or moved them. */ checked?: boolean; /** Had a flight on the same course when measuring. */ racer?: boolean }
+export interface Measured { user_id: string; times: Times; no: string | null; step: number; /** Measured by an AI, and its person has not looked at it. Only from before 2 January 2027: now they look before it is sent. */ ai?: boolean; /** Looked at the marks of another and agreed or moved them. */ checked?: boolean; /** Had a flight on the same course when measuring. */ racer?: boolean }
 export type Verdict = { state: "open"; need: number } | { state: "verified"; times: Times } | { state: "rejected"; reason: string } | { state: "check" };
 
 /** Same frame at both ends, or one frame apart. The 1.2 leaves room for time stamps that are not perfectly even. */
@@ -21,7 +21,7 @@ export function agree(values: number[], tol: number): number | null {
  * A frame apart is agreement. Whatever three people cannot settle goes to the organiser.
  * Somebody may check the marks of another instead of measuring again. Then one of those who agree must have measured on their own, two for a first place.
  * At most one of those who agree may race on the same course: one other person is needed for a time, two for a first place, and one for a no.
- * An AI measures for its person like that person. But among those who agree at least one must have measured without an AI; until then it stays open.
+ * An AI measures for its person, who looks at the pictures before sending: that counts like a measurement of their own. Among those who agree at least one must not be by an AI alone.
  */
 export function verdict(m: Measured[], best: number | null): Verdict {
   const no = m.filter((x) => x.no), yes = m.filter((x) => !x.no), three = yes.map((x) => x.times["3"]!);
