@@ -21,7 +21,7 @@ ${b.key ? "- The key at the end belongs to me. Use it only in the command below;
 
 1. Find the flight. If more than one could be meant, ask me which. I need two videos of the same flight:
    - dvr: the drone's own picture, uncut, from takeoff to landing
-   - outside: a view from outside that shows the drone on the course
+   - outside: a view from outside that shows the drone on the course (best from close by, with the cube and the whole path of the drone filling the picture, at 60 frames a second; not a condition)
 
    MP4, MOV, TS, MKV or WebM, at most 1 GB each. H.264 and HEVC files stay as they are, also HDR ones from a phone. Convert only an AVI, another codec, or a file over 1 GB. Keep every frame and its time stamp:
    ffmpeg -i in.avi -map 0:v:0 -fps_mode passthrough -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart dvr.mp4
