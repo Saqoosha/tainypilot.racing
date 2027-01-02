@@ -4,6 +4,8 @@ import p from "puppeteer-core"; import fs from "node:fs"; import os from "node:o
 const SITE = "http://localhost:4332", R = new URL("recordings/", import.meta.url).pathname;
 let bad = 0; const ok = (name, c, extra = "") => { if (!c) bad++; console.log(c ? "ok  " : "FAIL", name, c ? "" : extra); };
 const br = await p.launch({ executablePath: process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
+// Everything on the page at once, as for somebody who has closed the guide. guide.mjs goes the way with it.
+{ const off = (o) => { const make = o.newPage.bind(o); o.newPage = async (...a) => { const g = await make(...a); await g.evaluateOnNewDocument(() => { try { localStorage.setItem("tp-guide", "off"); } catch { /* about:blank */ } }); return g; }; }, context = br.createBrowserContext.bind(br); off(br); br.createBrowserContext = async (...a) => { const c = await context(...a); off(c); return c; }; }
 const open = async (file, lang = "") => {
   const pg = await br.newPage(); pg.on("pageerror", (e) => { bad++; console.log("PAGEERR", e.message); }); await pg.setViewport({ width: 1440, height: 1300 }); await pg.goto(`${SITE}${lang}/time-attack/measure/`);
   await (await pg.$("#file")).uploadFile(file); await pg.waitForFunction(() => !document.getElementById("work").hidden && document.getElementById("frame").textContent, { timeout: 20000 }); return pg;

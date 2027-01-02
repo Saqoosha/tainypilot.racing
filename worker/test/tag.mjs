@@ -3,6 +3,8 @@ import p from "puppeteer-core"; import fs from "node:fs"; import { execFileSync 
 const SITE = "http://localhost:4332", R = new URL("recordings/c1/", import.meta.url).pathname; let bad = 0; const ok = (name, c, extra = "") => { if (!c) bad++; console.log(c ? "ok  " : "FAIL", name, c ? "" : extra); };
 if (!fs.existsSync(R + "dvr.mp4")) { console.log("no recording: skipped"); process.exit(0); }
 const br = await p.launch({ executablePath: process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
+// Everything on the page at once, as for somebody who has closed the guide. guide.mjs goes the way with it.
+{ const off = (o) => { const make = o.newPage.bind(o); o.newPage = async (...a) => { const g = await make(...a); await g.evaluateOnNewDocument(() => { try { localStorage.setItem("tp-guide", "off"); } catch { /* about:blank */ } }); return g; }; }, context = br.createBrowserContext.bind(br); off(br); br.createBrowserContext = async (...a) => { const c = await context(...a); off(c); return c; }; }
 const person = async (who) => { await fetch("http://127.0.0.1:4340/_state", { method: "POST", body: JSON.stringify({ who }) }); const c = await br.createBrowserContext(), pg = await c.newPage(); pg.on("pageerror", (e) => { bad++; console.log("PAGEERR", e.message); }); pg.on("dialog", (d) => d.accept()); await pg.setViewport({ width: 1440, height: 900 }); await pg.goto(`${SITE}/api/login`, { waitUntil: "load" }); return pg; };
 try {
   const cyd = await person("cyd"), bob = await person("bob"), laps = JSON.parse(fs.readFileSync(R + "log.json")).laps, b64 = fs.readFileSync(R + "dvr.mp4").toString("base64"), small = [...fs.readFileSync(new URL("videos/num_h264.mp4", import.meta.url))];

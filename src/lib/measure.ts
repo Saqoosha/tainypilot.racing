@@ -7,6 +7,7 @@ import { allowing } from "./allow";
 import { checkLaps, lapStarts, nextOpening, places, type Pass } from "./gates";
 import { bestRow, lapsOf, oddLaps, spacing, type Mark } from "./laps";
 import { review } from "./review";
+import { guide } from "./guide";
 
 const AROUND = 12, KEEP = 72, WIDTH = 1280;
 type Shot = Mark & { i: number; pic: HTMLCanvasElement; /** Placed by the program, not by a person. */ found?: boolean; /** Set with G, mostly while the video plays: some frames late. Has to be put right before sending. */ rough?: boolean };
@@ -18,7 +19,7 @@ export function start(root: HTMLElement) {
   let at = 0, shown = -1, busy = false, playing = 0, speed = 0.5, opened = 0, marks: Shot[] = [], ref: Shot | undefined;
   /** For the search: every frame as numbers, made once for a file. `maybe`: frames a person should look at. */
   let small: ((tell: (percent: number) => void) => Promise<Float32Array | null>) | undefined, looks: Float32Array | null = null, maybe: number[] = [], searching = false;
-  const cache = new Map<number, ImageBitmap>(), sent = review(T, () => ({ marks, step }), (m) => take(m));
+  const cache = new Map<number, ImageBitmap>(), lead = guide(root, T), sent = review(T, () => ({ marks, step }), (m) => take(m), () => { if (!sent.flight?.may || sent.checking) lead.end(); });
   const s3 = (t: number) => t.toFixed(3);
   /** One step back: everything that changes a mark keeps what was there before. */
   let past: { marks: Shot[]; opens: (Pass & { i: number })[] }[] = [], aligned = false;
@@ -118,7 +119,7 @@ export function start(root: HTMLElement) {
   const go = (i: number) => { if (!times.length) return; at = Math.max(0, Math.min(times.length - 1, i)); seek.value = String(at); show(); };
   const say = (t: string) => { $("say").textContent = t; };
 
-  const both = pair(root, T, () => (shown >= 0 && times.length ? times[shown] : null), () => stop(), (t) => go(indexAt(t)), () => cube());
+  const both = pair(root, T, () => (shown >= 0 && times.length ? times[shown] : null), () => stop(), (t) => go(indexAt(t)), (_, linked) => { cube(); if (linked) lead.linked(); });
   /** The cube stands beside the two videos where there is room for it, otherwise in its own place further down. */
   const roomy = matchMedia("(min-width: 60rem)"), figure = () => $("measure").querySelector<HTMLElement>("#cubeslot .fig3") ?? $("side").querySelector<HTMLElement>("[data-course]:not([hidden]) .fig3");
   function cube() {
@@ -247,7 +248,7 @@ export function start(root: HTMLElement) {
     $("maybe").replaceChildren(...maybe.map((i) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = `${s3(times[i] - times[0])} s`; b.onclick = () => { stop(); go(i); }; return b; }));
     const laps = lapsOf(marks), rows = best(), rough = marks.filter((m) => m.rough).length, full = rows.some((b) => b.n === 3); $("needthree").textContent = full ? T.needAlign : T.needThree; sent.three = full && !rough;
     roughs(rough);
-    $("looked").hidden = !full || !rough;
+    $("looked").hidden = !full || !rough; lead.update({ full, laps: laps.length, rough, aligned });
     const odd = rough ? [] : oddLaps(marks); $("odd").hidden = !odd.length; $("odd").textContent = [...odd.map((x) => (x.short ? T.tooShort : T.tooLong).replace("{n}", String(x.lap))), T.oddHow].join(" ");
     $("empty").hidden = laps.length > 0; $("copyrow").hidden = $("exact").hidden = !laps.length;
     $("best").replaceChildren(...rows.map((b) => {
@@ -338,7 +339,7 @@ export function start(root: HTMLElement) {
     if (src) { $<HTMLAnchorElement>("outget").href = src; out.src = src; } else if (out.hasAttribute("src")) { out.removeAttribute("src"); out.load(); }
   }
   out.onerror = () => { if (out.hasAttribute("src")) { both.reset(false); out.hidden = true; $("outno").hidden = false; } };
-  const openFile = (f: File) => { sent.close(); beside(); return open(f.name, () => new BlobSource(f)); };
+  const openFile = (f: File) => { sent.close(); lead.end(); beside(); return open(f.name, () => new BlobSource(f)); };
   /** A flight that somebody sent, from the link in its Discord post. Only members of the server may see it. */
   async function openEntry(id: string) {
     const r = await sent.load(id);
@@ -348,6 +349,7 @@ export function start(root: HTMLElement) {
     const e = sent.flight!, video = (k: string) => new URL(`/api/entries/${encodeURIComponent(id)}/video/${k}`, location.href).href;
     beside(e.course_id, video("outside"));
     await open(`${e.course}: ${e.builder}, ${e.flown}`, () => remote(video("dvr")));
+    if (e.may && order.length && !$("work").hidden) lead.begin(root.classList.contains("sidebyside"));
   }
   const u = new URL(location.href), entry = u.searchParams.get("entry"), error = u.searchParams.get("error");
   const box = entry ? allowing(T as never, say, (c) => T.sendErrors[c] ?? T.sendErrors.other, entry) : null;

@@ -8,7 +8,7 @@ export interface Flight {
 }
 const s3 = (t: number) => t.toFixed(3);
 
-export function review(T: Record<string, any>, get: () => { marks: Mark[]; step: number }, put: (marks: Mark[]) => Promise<void>) {
+export function review(T: Record<string, any>, get: () => { marks: Mark[]; step: number }, put: (marks: Mark[]) => Promise<void>, drawn: () => void = () => {}) {
   const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
   let e: Flight | null = null, three = false, checking = false;
   const why = (r: string | null | undefined) => (r ?? "").split(",").map((x) => T.no[x] ?? x).join(", ");
@@ -37,7 +37,7 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
       return li;
     }));
     $("checkbox").hidden = !f.check || checking; if (!f.may) checking = false; $("compare").hidden = !checking;
-    $("sendform").hidden = !f.may; $("aibox").hidden = $("aijump").hidden = !f.may || checking || f.looked; $("checkjump").hidden = $("checkbox").hidden;
+    queueMicrotask(drawn); $("sendform").hidden = !f.may; $("aibox").hidden = $("aijump").hidden = !f.may || checking || f.looked; $("checkjump").hidden = $("checkbox").hidden;
     $("whynot").innerHTML = $("cannot").innerHTML = f.may || !["waiting", "measuring"].includes(f.status) ? "" : f.mine ? T.own : f.measured ? T.already : T.role;
     $("whynot").hidden = !$("whynot").textContent; $("backbox").hidden = !f.back;
     $("takeoff").hidden = !f.owner || ["rejected", "withdrawn"].includes(f.status);

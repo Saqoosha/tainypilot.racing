@@ -1,7 +1,7 @@
 // The view from outside beside the drone's own picture, and both moving together from a moment that a person has set in both.
 export interface Pair { /** The DVR shows this moment (its own seconds). */ show(t: number): void; play(t: number, speed: number): void; stop(t: number): void; /** The keys belong to the view from outside: it is selected, and the two do not move together yet. */ chosen(): boolean; /** Moves the view from outside by sixtieths of a second. */ step(n: number): void; /** Plays or stops it alone. */ toggle(): void; /** Another flight: side by side and the link are gone. */ reset(on: boolean): void }
 /** `now`: the time of the DVR frame on screen. `pause`: stops the DVR. `lead`: shows another moment of it. */
-export function pair(root: HTMLElement, T: Record<string, string>, now: () => number | null, pause: () => void, lead: (t: number) => void, changed: (side: boolean) => void): Pair {
+export function pair(root: HTMLElement, T: Record<string, string>, now: () => number | null, pause: () => void, lead: (t: number) => void, changed: (side: boolean, linked: boolean) => void): Pair {
   const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E, out = $<HTMLVideoElement>("outvideo"), home = out.parentElement!, bar = $<HTMLInputElement>("outseek"), before = out.nextSibling;
   let outer = false, side = false, off: number | null = null, want: number | null = null, running = false, pace = 1;
   const clamp = (t: number) => Math.max(0, Math.min(t, (out.duration || Infinity) - 0.001));
@@ -10,7 +10,7 @@ export function pair(root: HTMLElement, T: Record<string, string>, now: () => nu
   out.addEventListener("seeked", () => { if (want !== null) seek(want); });
   const draw = () => {
     root.classList.toggle("sidebyside", side); $("pairbar").hidden = $("outbar").hidden = !side; $("pairup").setAttribute("aria-pressed", String(side)); out.controls = !side; if (side) $("slot").append(out); else home.insertBefore(out, before);
-    $("link").setAttribute("aria-pressed", String(off !== null)); $("link").textContent = off === null ? T.link : T.unlink; $("linksay").textContent = off === null ? T.linkHow : T.linked; $("pairbar").classList.toggle("linked", off !== null); if (off === null) $("pairbar").classList.remove("edit"); $("pairedit").hidden = off === null; changed(side); mark(); at();
+    $("link").setAttribute("aria-pressed", String(off !== null)); $("link").textContent = off === null ? T.link : T.unlink; $("linksay").textContent = off === null ? T.linkHow : T.linked; $("pairbar").classList.toggle("linked", off !== null); if (off === null) $("pairbar").classList.remove("edit"); $("pairedit").hidden = off === null; changed(side, off !== null); mark(); at();
   };
   /** Which of the two the keys move. Once they are linked it makes no difference. */
   const mark = () => { const on = side && off === null; $("shot").classList.toggle("picked", on && !outer); $("slot").classList.toggle("picked", on && outer); };

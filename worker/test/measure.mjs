@@ -22,6 +22,8 @@ async function flight(by = ada, file, view) {
 const laps = (three, extra = {}) => ({ marks: [0, 1, 2, 3].map((k) => ({ t: 5 + (k * three) / 3, counts: true })), step: F, gates: true, uncut: true, autonomous: true, ...extra });
 const say = (d, t) => d.said.filter((x) => x.thread === t).map((x) => x.content), tags = (d, t) => d.tagged.filter((x) => x.thread === t).at(-1)?.applied_tags.join(), first = (d, t) => d.edits.filter((x) => x.id === t).at(-1)?.content.split("\n") ?? [];
 const br = await p.launch({ executablePath: process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
+// Everything on the page at once, as for somebody who has closed the guide. guide.mjs goes the way with it.
+{ const off = (o) => { const make = o.newPage.bind(o); o.newPage = async (...a) => { const g = await make(...a); await g.evaluateOnNewDocument(() => { try { localStorage.setItem("tp-guide", "off"); } catch { /* about:blank */ } }); return g; }; }, context = br.createBrowserContext.bind(br); off(br); br.createBrowserContext = async (...a) => { const c = await context(...a); off(c); return c; }; }
 try {
   // 0. Somebody is on the board already, with 8.046 s. The first time on a board needs three.
   { const z = await flight(own); for (const w of [bob, cyd]) await w(`entries/${z.id}/measure`, "POST", laps(8.046)); ok("empty board: two are not enough, or it is faster already", ["measuring", "verified"].includes((await own("entries/" + z.id)).b.status)); await dan(`entries/${z.id}/measure`, "POST", laps(8.046)); ok("then it counts", (await own("entries/" + z.id)).b.status === "verified"); }
