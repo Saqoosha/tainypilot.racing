@@ -2,14 +2,28 @@
 export interface Pair { /** The DVR shows this moment (its own seconds). */ show(t: number): void; play(t: number, speed: number): void; stop(t: number): void; /** The keys belong to the view from outside: it is selected, and the two do not move together yet. */ chosen(): boolean; /** Moves the view from outside by sixtieths of a second. */ step(n: number): void; /** Plays or stops it alone. */ toggle(): void; /** Another flight: side by side and the link are gone. */ reset(on: boolean): void }
 /** `now`: the time of the DVR frame on screen. `pause`: stops the DVR. `lead`: shows another moment of it. */
 export function pair(root: HTMLElement, T: Record<string, string>, now: () => number | null, pause: () => void, lead: (t: number) => void, changed: (side: boolean, linked: boolean) => void): Pair {
-  const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E, out = $<HTMLVideoElement>("outvideo"), home = out.parentElement!, bar = $<HTMLInputElement>("outseek"), before = out.nextSibling;
+  const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E, out = $<HTMLVideoElement>("outvideo"), frame = $("outframe"), home = frame.parentElement!, bar = $<HTMLInputElement>("outseek"), before = frame.nextSibling;
   let outer = false, side = false, off: number | null = null, want: number | null = null, running = false, pace = 1;
   const clamp = (t: number) => Math.max(0, Math.min(t, (out.duration || Infinity) - 0.001));
   /** One seek after the other: a large video cannot follow every frame, but it always ends at the last one asked for. */
   const seek = (t: number) => { want = clamp(t); if (!out.seeking && out.readyState) { const w = want; want = null; if (Math.abs(out.currentTime - w) > 1e-4) out.currentTime = w; } };
   out.addEventListener("seeked", () => { if (want !== null) seek(want); });
+  /** The view from outside, enlarged: a far camera shows a whoop as a few pixels. `x`, `y`: how far the picture is moved, in parts of its size. Only beside the other video: alone it has the browser's own controls. */
+  let z = 1, x = 0, y = 0;
+  const place = () => { const in1 = (v: number) => Math.min(0, Math.max(1 - z, v)); x = in1(x); y = in1(y); out.style.transform = z > 1 ? `translate(${x * 100}%, ${y * 100}%) scale(${z})` : ""; frame.classList.toggle("zoomed", z > 1); $("zoomsay").textContent = `${+z.toFixed(1)}×`; $<HTMLButtonElement>("zoomout").disabled = z <= 1; $<HTMLButtonElement>("zoomin").disabled = z >= 8; };
+  /** Enlarges `to` times. The point at `px`, `py` (parts of the frame) stays where it is. */
+  const zoom = (to: number, px = 0.5, py = 0.5) => { const n = Math.min(8, Math.max(1, to)); x = px - ((px - x) * n) / z; y = py - ((py - y) * n) / z; z = n; place(); };
+  const spot = (e: MouseEvent): [number, number] => { const r = frame.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  $("zoomin").onclick = () => zoom(z * 1.5); $("zoomout").onclick = () => zoom(z / 1.5 < 1.05 ? 1 : z / 1.5); $("zoomsay").onclick = () => zoom(1);
+  out.addEventListener("dblclick", (e) => { if (side) { e.preventDefault(); zoom(z * 2, ...spot(e)); } });
+  // A pinch on a trackpad comes as a wheel with Ctrl.
+  out.addEventListener("wheel", (e) => { if (!side || !e.ctrlKey) return; e.preventDefault(); zoom(z * Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) / 100), ...spot(e)); }, { passive: false });
+  let held: [number, number] | null = null;
+  out.addEventListener("pointerdown", (e) => { if (side && z > 1 && e.button === 0) { held = spot(e); out.setPointerCapture(e.pointerId); } });
+  out.addEventListener("pointermove", (e) => { if (!held) return; const p = spot(e); x += p[0] - held[0]; y += p[1] - held[1]; held = p; place(); });
+  for (const e of ["pointerup", "pointercancel"]) out.addEventListener(e, () => { held = null; });
   const draw = () => {
-    root.classList.toggle("sidebyside", side); $("pairbar").hidden = $("outbar").hidden = !side; $("pairup").setAttribute("aria-pressed", String(side)); out.controls = !side; if (side) $("slot").append(out); else home.insertBefore(out, before);
+    root.classList.toggle("sidebyside", side); $("pairbar").hidden = $("outbar").hidden = !side; $("pairup").setAttribute("aria-pressed", String(side)); out.controls = !side; if (side) $("slot").append(frame); else { home.insertBefore(frame, before); zoom(1); } $("zoom").hidden = !side;
     $("link").setAttribute("aria-pressed", String(off !== null)); $("link").textContent = off === null ? T.link : T.unlink; $("linksay").textContent = off === null ? T.linkHow : T.linked; $("pairbar").classList.toggle("linked", off !== null); if (off === null) $("pairbar").classList.remove("edit"); $("pairedit").hidden = off === null; changed(side, off !== null); mark(); at();
   };
   /** Which of the two the keys move. Once they are linked it makes no difference. */
@@ -44,6 +58,6 @@ export function pair(root: HTMLElement, T: Record<string, string>, now: () => nu
     play(t, speed) { if (off === null) return; running = true; pace = speed; out.currentTime = clamp(t + off); out.playbackRate = Math.max(0.0625, speed); out.play().catch(() => { running = false; }); },
     stop(t) { if (!running) return; running = false; out.pause(); if (off !== null) seek(t + off); },
     // A flight with both videos starts side by side, except where they would be too small.
-    reset(on) { outer = false; side = on && matchMedia("(min-width: 40.01rem)").matches; off = want = null; running = false; draw(); $("pairup").hidden = !on; },
+    reset(on) { outer = false; side = on && matchMedia("(min-width: 40.01rem)").matches; off = want = null; running = false; zoom(1); draw(); $("pairup").hidden = !on; },
   };
 }
