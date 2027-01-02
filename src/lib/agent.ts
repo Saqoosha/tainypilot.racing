@@ -49,7 +49,7 @@ ${b.key ? "- The key at the end belongs to me. Use it only in the command below;
 }
    - course: one of
 ${b.courses.map((c) => `     ${c.id} (${c.name}), openings of a lap in order: ${c.order}`).join("\n")}
-   - flown: the date of the flight. claimed: the best three laps in a row, in seconds, from my log or counted in the DVR. Other people measure it from the DVR later.
+   - flown: the date of the flight. claimed: the best three laps in a row, without the first lap after takeoff, in seconds, from my log or counted in the DVR. Other people measure it from the DVR later.
      A lap runs from one pass through the first opening to the same pass a lap later.
    - computer, where the flight is computed: ${options("computer")}. You may add the model.
    - sensors, what the drone flies by: ${options("sensors")}. You may add others, or write your own where none fits, for example "Gyro in the flight controller".

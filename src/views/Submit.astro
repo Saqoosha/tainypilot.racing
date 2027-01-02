@@ -92,7 +92,7 @@ const files: [string, string, string][] = [
       <form id="form" inert>
         <label><span>{L("Course", "コース")}</span><select name="course" required><option value="" disabled selected>{L("Choose a course", "コースを選ぶ")}</option>{courses.map((c) => <option value={c.id}>{c.name}</option>)}</select></label>
         <label><span>{L("Date of the flight", "飛行した日")}</span><input name="flown" type="date" required /></label>
-        <label><span>{L("Your time for three laps in a row, in seconds", "連続3ラップのタイム(秒)")}</span><input name="claimed" type="number" min="0.001" max="3599" step="0.001" inputmode="decimal" required /></label>
+        <label><span>{L("Your time for three laps in a row, without the first lap after takeoff, in seconds", "連続3ラップのタイム(秒)。離陸して最初のラップは除く")}</span><input name="claimed" type="number" min="0.001" max="3599" step="0.001" inputmode="decimal" required /></label>
         {fields.map(([n, t, hint, max]) => <label><span>{t}</span><input name={n} maxlength={max} required aria-describedby={`h-${n}`} /><small id={`h-${n}`}>{hint}</small></label>)}
         {picks.map(([n, t, note]) => <fieldset data-pick={n}><legend>{t}</legend>
           {PICKS[n].map(([en, ja]) => <label class="tick"><input type={n === "computer" ? "radio" : "checkbox"} name={n} value={en} required={n === "computer"} /><span>{L(en, ja)}</span></label>)}
