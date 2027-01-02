@@ -21,3 +21,10 @@ const ch = (three: number): Measured => ({ ...m(three), checked: true });
 test("one measured, one checked: settled, also when an AI measured", () => { assert.equal(verdict([m(8.1), ch(8.1)], 8).state, "verified"); assert.equal(verdict([ai(8.1), ch(8.1)], 8).state, "verified"); });
 test("a first place: two on their own, then a check", () => { assert.deepEqual(verdict([m(7.9), ch(7.9), ch(7.9)], 8), { state: "open", need: 4 }); assert.equal(verdict([m(7.9), ai(7.9), ch(7.9)], 8).state, "verified"); assert.equal(verdict([ai(7.9), ai(7.9), ch(7.9)], 8).state, "verified"); });
 test("when checking is offered", () => { assert.equal(checkable([], 8), false); assert.equal(checkable([m(8.1)], 8), true); assert.equal(checkable([m(7.9)], 8), false); assert.equal(checkable([m(7.9), ai(7.9)], 8), true); assert.equal(checkable([m(8.1), m(8.5)], 8), false); assert.equal(checkable([m(8.1), m(0, "cut")], 8), false); assert.equal(checkable([ai(8.1), ai(8.1)], 8), true); });
+
+// Somebody who races on the same course may be one of those who agree, not more.
+const r = (three: number, no: string | null = null): Measured => ({ ...m(three, no), racer: true });
+test("one racer and one other: a time", () => assert.deepEqual(verdict([m(8.1), r(8.1)], 8), { state: "verified", times: { "3": 8.1 } }));
+test("two racers alone settle nothing", () => { assert.deepEqual(verdict([r(8.1), r(8.1)], 8), { state: "open", need: 3 }); assert.deepEqual(verdict([r(8.1), r(8.1), m(8.1)], 8), { state: "verified", times: { "3": 8.1 } }); });
+test("a first place: two others and a racer", () => { assert.equal(verdict([m(7.9), m(7.9), r(7.9)], 8).state, "verified"); assert.deepEqual(verdict([m(7.9), r(7.9), r(7.9)], 8), { state: "open", need: 4 }); assert.equal(verdict([m(7.9), r(7.9), r(7.9), m(7.9)], 8).state, "verified"); });
+test("racers cannot throw a flight out", () => { assert.deepEqual(verdict([r(0, "gate"), r(0, "gate")], 8), { state: "open", need: 3 }); assert.deepEqual(verdict([r(0, "gate"), r(0, "gate"), m(8.1)], 8), { state: "open", need: 4 }); assert.equal(verdict([r(0, "gate"), m(0, "gate")], 8).state, "rejected"); });
