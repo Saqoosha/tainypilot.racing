@@ -40,6 +40,7 @@ const T = {
     [L("Look at the pictures, then send", "画像を見て、送る"), L("The pictures under “Times” should all show the same place. If one does not, move it with −1 or +1. Then tick the three boxes at the end of the page and send.", "「タイム」に並ぶ画像が、どれも同じ場所なら大丈夫です。違うものは、−1 か +1 で動かします。そのあと、ページの最後で3つにチェックを入れて送ります。"), L("Go to the send button", "送るところへ")],
     [L("Is this the same place?", "同じ場所ですか"), L("The marks below look a little different from the others. Compare them with the first picture. If one is off, move it with −1 or +1.", "下の印は、ほかの周と少し見え方が違います。1枚目の画像と見比べてください。ずれていたら、−1 か +1 で動かします。"), L("Yes, they are right, next", "同じ場所。次へ")],
   ],
+  seeMarks: L("See the marks", "印を見る"), whose: L("The marks that {name} sent. You can go to each one and compare the pictures. Changing them here sends nothing.", "{name} さんが送った印です。それぞれの位置へ行って、画像を見比べられます。ここで動かしても、何も送られません。"),
   needThree: L("Mark three laps in a row first.", "先に、連続3ラップに印を付けてください。"), needAlign: L("Some lap marks came from G and are only roughly right. Press “Line up the laps” above, or look at the pictures.", "G で付けた大まかなラップの印が残っています。上の「ラップの印をそろえる」を押すか、画像を見て確かめてください。"),
   rough: L("rough", "大まか"), roughN: L("{n} lap marks came from G, so they are only roughly right.", "G で付けたラップの印が {n} 個あります。位置はまだ大まかです。"), isRight: L("This is right", "これで正しい"), takenOff: L("removed", "消した"),
   passed: L("Passed {o}", "{o} を通過"), moveIt: L("Move mark {n} to this frame", "印 {n} をこのコマへ動かす"), moved: L("mark {n} moved", "印 {n} を移動"), undone: L("one step back", "1つ戻した"), sending: L("Sending…", "送っています…"), model: L("The others look like this", "ほかの周の見え方"), roughLeft: L("{n} left to look at: the view there is a little different, mostly because the drone comes from takeoff. Is it the same place as in the first picture?", "あと {n} 個、目で確かめてください。離陸直後などで、見え方が少し違います。1枚目の画像と同じ場所ですか。"), goThere: L("Go to it", "この位置へ"),
@@ -169,6 +170,7 @@ const T = {
           <p id="autosay" role="status"></p>
           <div id="maybebox" hidden><p>{L("Not sure here. Please look, and mark the right frame yourself:", "ここは自信がありません。動画を見て、正しいコマに自分で印を付けてください。")}</p><p class="acts" id="maybe"></p></div>
         </div>
+        <p class="pad" id="whose" role="status" hidden></p>
         <p class="pad" id="empty">{L("No lap yet. A lap needs two marks.", "まだラップがありません。印が2つで1ラップです。")}</p>
         <dl id="best"></dl>
         <ol id="marks"></ol>
@@ -297,6 +299,7 @@ const T = {
   #people :global(li) { padding: 0.5rem 0; border-bottom: 1px solid var(--line); } #people:empty, #cannot:empty, #sendsay:empty { display: none; }
   #people :global(.btn) { margin-left: 0.8rem; font-size: 0.75rem; --py: 0.5rem; --px: 0.7rem; }
   #aibox, #checkbox, #compare { scroll-margin-top: 1rem; } #checkbox:not([hidden]) { margin-top: 1.4rem; border: 3px solid var(--ink); padding: 1rem 1.1rem; } #checkbox h3 { margin-top: 0; } #checkbox p:last-child { margin-bottom: 0; } #compare { margin-top: 1.4rem; }
+  #whose { margin: 0; font-weight: 700; background: var(--lime); } #whose[hidden] { display: none; }
   #odd { background: var(--yellow); padding: 0.7rem 0.9rem; font-weight: 700; margin-top: 1.1rem; } #marks :global(.far) { background: var(--yellow); border: 1.5px solid var(--ink); padding: 0 0.35rem; font-size: 0.875rem; }
   #between { font-weight: 700; } #between.bad { background: var(--red); padding: 0.7rem 0.9rem; } #betweenlist:empty { display: none; } #endsbox { margin: 1rem 0; } :global(.sidebyside) #refpic { max-width: 26rem; }
   #pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem; margin: 1rem 0; } #pairs :global(canvas) { display: block; width: 100%; height: auto; } #pairs :global(.pic) { display: block; width: 100%; padding: 0; border: 2px solid var(--ink); background: var(--ink); cursor: pointer; } #pairs :global(div) { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.4rem; } #pairs :global(b) { margin-right: auto; } #pairs :global(.btn) { --py: 0.5rem; --px: 0.8rem; }

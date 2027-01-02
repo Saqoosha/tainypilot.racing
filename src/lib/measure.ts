@@ -19,7 +19,7 @@ export function start(root: HTMLElement) {
   let at = 0, shown = -1, busy = false, playing = 0, speed = 0.5, opened = 0, marks: Shot[] = [], ref: Shot | undefined;
   /** For the search: every frame as numbers, made once for a file. `maybe`: frames a person should look at. */
   let small: ((tell: (percent: number) => void) => Promise<Float32Array | null>) | undefined, looks: Float32Array | null = null, maybe: number[] = [], searching = false;
-  const cache = new Map<number, ImageBitmap>(), lead = guide(root, T), sent = review(T, () => ({ marks, step }), (m) => take(m), () => { if (!sent.flight?.may || sent.checking) lead.end(); });
+  const cache = new Map<number, ImageBitmap>(), lead = guide(root, T), sent = review(T, () => ({ marks, step }), (m) => take(m), () => { if (!sent.flight?.may || sent.checking) lead.end(); }, async (m, name) => { await take(m, name); $("result").scrollIntoView({ block: "start" }); });
   const s3 = (t: number) => t.toFixed(3);
   /** One step back: everything that changes a mark keeps what was there before. */
   let past: { marks: Shot[]; opens: (Pass & { i: number })[] }[] = [], aligned = false;
@@ -172,11 +172,11 @@ export function start(root: HTMLElement) {
     const m = { i, t: times[i], counts: true, pic, found }; marks.push(m); marks.sort((a, b) => a.i - b.i); return m;
   }
   /** The marks of another, to be checked: they replace what is there. */
-  async function take(m: Mark[]) {
-    const id = opened; stop(); marks = []; past = []; $("undo").hidden = true; ref = undefined; maybe = []; $("pairs").textContent = T.loadingMarks; root.classList.add("hide-times");
+  async function take(m: Mark[], of = "") {
+    const id = opened; stop(); marks = []; past = []; $("undo").hidden = true; ref = undefined; maybe = []; $("pairs").textContent = T.loadingMarks; root.classList.toggle("hide-times", !of); $("whose").hidden = !of; $("whose").textContent = T.whose.replace("{name}", of);
     const at = m.map((x) => indexAt(x.t)); let n = 0;
     for await (const w of sink!.canvasesAtTimestamps(at.map((i) => times[i]))) { if (id !== opened) return; const k = n++; if (w) add(at[k], w.canvas).counts = m[k].counts; }
-    list(); await between(id);
+    list(); if (!of) await between(id);
   }
   /** Does the view of the marks come again between them? Then two laps were taken for one: every picture looks right, and the time is twice as long. */
   let again: number[] | null = null, hints: number[] = [];
@@ -290,7 +290,7 @@ export function start(root: HTMLElement) {
   }
 
   async function open(title: string, source: () => Source) {
-    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; past = []; aligned = false; $("undo").hidden = true; ref = undefined; small = undefined; looks = null; maybe = []; again = null; hints = []; root.classList.remove("hide-times"); searching = false; auto(""); at = 0; shown = -1; name = title;
+    const id = ++opened; stop(); clear(); input?.dispose(); sink = undefined; times = []; marks = []; opens = []; past = []; aligned = false; $("undo").hidden = true; ref = undefined; small = undefined; looks = null; maybe = []; again = null; hints = []; root.classList.remove("hide-times"); $("whose").hidden = true; searching = false; auto(""); at = 0; shown = -1; name = title;
     $("work").hidden = true; $("convert").hidden = true; say(T.reading);
     const fail = (t: string, convert = true) => { if (id === opened) { say(t); $("convert").hidden = !convert; } };
     try {

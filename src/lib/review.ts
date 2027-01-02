@@ -4,11 +4,11 @@ import type { Mark } from "./laps";
 
 export interface Flight {
   id: string; course: string; course_id: string; builder: string; flown: string; status: string; need: number; mine: boolean; measured: boolean; /** May take their measurement back. */ back: boolean; owner: boolean; may: boolean; check: boolean; /** Has seen the marks of another before. */ looked: boolean; reason: string | null;
-  times: Record<string, number>; rows: { user: string; name: string; times?: Record<string, number>; no?: string | null; by_ai: boolean; checked: boolean; ai?: string | null; method?: string | null; notes?: string | null }[];
+  times: Record<string, number>; rows: { user: string; name: string; mine: boolean; times?: Record<string, number>; no?: string | null; by_ai: boolean; checked: boolean; ai?: string | null; method?: string | null; notes?: string | null }[];
 }
 const s3 = (t: number) => t.toFixed(3);
 
-export function review(T: Record<string, any>, get: () => { marks: Mark[]; step: number }, put: (marks: Mark[]) => Promise<void>, drawn: () => void = () => {}) {
+export function review(T: Record<string, any>, get: () => { marks: Mark[]; step: number }, put: (marks: Mark[]) => Promise<void>, drawn: () => void = () => {}, view: (marks: Mark[], name: string) => Promise<void> = async () => {}) {
   const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
   let e: Flight | null = null, three = false, checking = false;
   const why = (r: string | null | undefined) => (r ?? "").split(",").map((x) => T.no[x] ?? x).join(", ");
@@ -33,6 +33,7 @@ export function review(T: Record<string, any>, get: () => { marks: Mark[]; step:
       const li = document.createElement("li"), b = document.createElement("b"); b.textContent = r.name; li.append(b); if (r.by_ai) li.append(` (${T.withAi}${r.ai ? `: ${r.ai}` : ""})`); else if (r.checked) li.append(` (${T.checkedMarks})`);
       if (r.times) li.append(` ${r.no ? why(r.no) : `${s3(r.times["3"])} s`}`);
       if (f.owner && f.status === "check" && r.times && !r.no) { const x = document.createElement("button"); x.className = "btn"; x.textContent = T.use; x.onclick = () => send("decide", { use: r.user }); li.append(x); }
+      if (r.times && !r.no) { const x = document.createElement("button"); x.type = "button"; x.className = "btn"; x.textContent = T.seeMarks; x.onclick = async () => { x.disabled = true; const a = await fetch(`/api/entries/${f.id}/marks/${r.user}`), b = await a.json().catch(() => ({})); if (a.ok) await view(b.marks, r.name); else note(T.sendErrors.other); x.disabled = false; }; li.append(x); }
       for (const [t, v] of [[T.how, r.method], [T.notes, r.notes]]) if (v) { const s = document.createElement("small"); s.textContent = `${t}: ${v}`; li.append(s); }
       return li;
     }));

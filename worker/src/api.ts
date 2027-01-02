@@ -102,6 +102,7 @@ export async function api(request: Request, env: Env): Promise<Response> {
     if (at.length === 4 && at[2] === "video" && (method === "GET" || method === "HEAD")) return await video(request, env, e, at[3]);
     if (at.length === 3 && at[2] === "measure" && method === "POST") return await measure(request, env, me, e);
     if (at.length === 3 && at[2] === "measure" && method === "DELETE") return await takeBack(env, me, e);
+    if (at.length === 4 && at[2] === "marks" && method === "GET") return await marksBy(env, me, e, at[3]);
     if (at.length === 3 && at[2] === "marks" && method === "POST") return await marksOf(env, me, e);
     if (at.length === 3 && at[2] === "decide" && method === "POST") return await decide(request, env, me, e);
     if (e.user_id !== me.id) throw new Stop(403, "not-yours");
@@ -428,6 +429,12 @@ async function marksOf(env: Env, me: Session, e: Entry) {
   await env.DB.prepare("INSERT OR IGNORE INTO looked (entry, user_id, created) VALUES (?, ?, ?)").bind(e.id, me.id, Date.now()).run();
   return json({ marks: JSON.parse(r.marks) });
 }
+/** The marks that somebody sent, to look at them in the lap timer: one's own at any time, those of others when the flight is settled. */
+async function marksBy(env: Env, me: Session, e: Entry, user: string) {
+  const r = (await measuredOf(env, e.id)).find((x) => x.user_id === user); if (!r || r.no) throw new Stop(404, "not-found");
+  if (user !== me.id && !["verified", "rejected"].includes(e.status) && !(e.status === "check" && me.id === env.DISCORD_OWNER_ID)) throw new Stop(403, "not-yours");
+  return json({ marks: JSON.parse(r.marks) });
+}
 async function measure(request: Request, env: Env, me: Session, e: Entry, byAi = false) {
   await mayNow(env, me, e); if (byAi && (await env.DB.prepare("SELECT 1 FROM looked WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first())) throw new Stop(409, "looked");
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null, m = read(b), said = { ai: "", method: "", notes: "" }; let seen = "";
@@ -532,9 +539,9 @@ async function toMeasure(env: Env, me: Session) {
 /** For the people who measure. The claimed time is left out on purpose: nobody should aim at it. */
 async function one(env: Env, me: Session, e: Entry) {
   const m = await measuredOf(env, e.id), owner = me.id === env.DISCORD_OWNER_ID, mine = e.user_id === me.id, measured = m.some((x) => x.user_id === me.id);
-  // Until the flight is settled nobody sees numbers, also not the organiser, who may want to measure it too.
+  // One's own are shown to oneself at any time: an AI may have made them. Until the flight is settled nobody sees numbers of others, also not the organiser, who may want to measure it too.
   const back = (OPEN.includes(e.status) || e.status === "check") && measured && !(await env.DB.prepare("SELECT 1 FROM taken WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first());
-  const open = OPEN.includes(e.status), rows = m.map((x) => ({ user: x.user_id, name: x.user_name, by_ai: !!x.ai, checked: !!x.checked, ...(open || (e.status === "check" && !owner) ? {} : { times: JSON.parse(x.times), no: x.no, ai: x.ai, method: x.method, notes: x.notes }) }));
+  const open = OPEN.includes(e.status), rows = m.map((x) => ({ user: x.user_id, name: x.user_name, by_ai: !!x.ai, checked: !!x.checked, mine: x.user_id === me.id, ...((open || (e.status === "check" && !owner)) && x.user_id !== me.id ? {} : { times: JSON.parse(x.times), no: x.no, ai: x.ai, method: x.method, notes: x.notes }) }));
   // Discord may be down. Then the page lets people try, and the check at sending decides.
   const may = open && !mine && !measured && (await mayMeasure(env, me).catch((x) => (console.error(x), true)));
   return json({ id: e.id, course: e.course_name, course_id: e.course, builder: e.builder, drone: e.drone, flown: e.flown, status: e.status, need: e.need, mine, measured, back, owner, may, looked: !!(await env.DB.prepare("SELECT 1 FROM looked WHERE entry = ? AND user_id = ?").bind(e.id, me.id).first()), check: may && checkable(m.map(judged), await bestOf(env, e)), rows, times: timesOf(e), reason: e.reason });
