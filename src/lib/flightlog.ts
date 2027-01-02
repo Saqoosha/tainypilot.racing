@@ -4,7 +4,7 @@ import { timed, type CourseFile, type Log } from "./log";
 let off: AbortController | undefined;
 export async function showLog(root: HTMLElement, course: string, log: Log | null, video: HTMLVideoElement) {
   off?.abort(); off = new AbortController(); const { signal } = off;
-  const T = JSON.parse(root.dataset.t!), q = <E extends HTMLElement>(s: string) => root.querySelector<E>(s)!, box = root.closest<HTMLElement>(".panel") ?? root;
+  const T = JSON.parse(root.dataset.t!), q = <E extends HTMLElement>(s: string) => root.querySelector<E>(s)!, box = root.closest<HTMLElement>("#seenlog, .panel") ?? root; // on the submit page the panel holds the whole form
   box.hidden = !log; if (!log) return;
   const cell = (tag: string, text: string) => { const e = document.createElement(tag); e.textContent = text; return e; };
   const laps = log.laps ?? [], len = laps.slice(1).map((t, i) => t - laps[i]);

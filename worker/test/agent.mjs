@@ -87,7 +87,8 @@ try {
   ok("a new copy ends the old key", (await bearer("entries", "POST", "{}")) === 401);
 
   const k2 = /--key (tpk_\w+)/.exec(await ada.$eval("#brief", (e) => e.value))[1]; await ada.setViewport({ width: 1300, height: 1000 }); write("flight.json", { ...entry, log: undefined });
-  r = await run(...to, "--key", k2); await ada.goto(SITE + "/ja" + page, { waitUntil: "networkidle2" }); await ada.screenshot({ path: "submit_agent.png", fullPage: true });
+  r = await run(...to, "--key", k2); await ada.goto(/\n(http\S+review=\S+)/.exec(r.out)[1], { waitUntil: "load" }); await ada.waitForFunction(() => ["rs-dvr", "rs-outside"].every((i) => /\d s\./.test(document.getElementById(i).textContent)), { timeout: 15000 }); await new Promise((x) => setTimeout(x, 300));
+  ok("without a log: only the place of the log is hidden, and it can be sent", await ada.evaluate(() => { const see = (i) => document.getElementById(i).offsetParent !== null; for (const n of ["autonomous", "publish"]) document.querySelector(`[name="${n}"]`).click(); return see("form") && see("check") && see("r-dvr") && !see("seenlog") && see("send") && !document.getElementById("send").disabled; })); await ada.goto(SITE + "/ja" + page, { waitUntil: "networkidle2" }); await ada.screenshot({ path: "submit_agent.png", fullPage: true });
   await ada.waitForSelector("#mine button"); await ada.evaluate(() => document.querySelector("#mine button").click()); await new Promise((x) => setTimeout(x, 800)); ok("review deleted in the list", (await call(ada, "entries")).b.entries.length === 1);
   // Taken off again: a fast flight left on the board changes what the other tests see.
   ok("withdrawn", (await call(ada, "entries/" + id, { method: "DELETE" })).s === 200 && (await fetch(`${SITE}/api/public/${id}`)).status === 404);
