@@ -5,7 +5,7 @@ Static pages, byte ranges for the videos of the site (`src/index.js`), and `/api
 ## How a time comes about
 
 1. Discord login (`identify guilds.members.read`). Only members of our server get a session: a signed cookie, 7 days, no table.
-2. `/time-attack/submit/`: the form and two videos (the drone's own recording, a view from outside), at most 1 GB each, three flights a day. The browser checks that it can decode both, takes the recording place and the camera model out, then sends parts of 16 MB through the Worker into R2.
+2. `/time-attack/submit/`: the form and two videos (the drone's own recording, a view from outside), at most 1 GB each, eight flights a day. The browser checks that it can decode both, takes the recording place and the camera model out, then sends parts of 16 MB through the Worker into R2.
 3. One forum post for each flight. The claimed time is not in the post and is not given to people who measure.
 4. The post links to `/time-attack/measure/?entry=ID`, which opens the recording for members.
 5. People with the timer role send their marks, or a reason why the flight does not count, once each, never for their own flight. The Worker works out the times from the marks. Nobody sees numbers before the flight is settled, the organiser neither. Until then everybody may take their own measurement back once for each flight (`DELETE /api/entries/ID/measure`, `taken`) and measure again; the thread says so.

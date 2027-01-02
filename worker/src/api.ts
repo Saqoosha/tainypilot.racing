@@ -29,7 +29,7 @@ const NO = ["gate", "cut", "pilot", "size", "unclear"];
 interface FileRow { entry: string; kind: Kind; key: string; name: string; type: string; size: number; upload_id: string; done: number }
 type Kind = "dvr" | "outside";
 
-const KINDS: Kind[] = ["dvr", "outside"], PART = 16 * 1024 * 1024, MAX_FILE = 1024 ** 3, PER_DAY = 3, DAY = 86400e3, REVIEWS = 5, REVIEW_DAYS = 14, KEY_DAYS = 30, ASK = 15 * 60e3, ALLOWED = 6 * 3600e3, ASKS = 500;
+const KINDS: Kind[] = ["dvr", "outside"], PART = 16 * 1024 * 1024, MAX_FILE = 1024 ** 3, PER_DAY = 8 /* two for each course */, DAY = 86400e3, REVIEWS = 8, REVIEW_DAYS = 14, KEY_DAYS = 30, ASK = 15 * 60e3, ALLOWED = 6 * 3600e3, ASKS = 500;
 // The type comes from the file name, never from the browser: these files are served from our own address.
 const TYPES: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", ts: "video/mp2t", mkv: "video/x-matroska", webm: "video/webm" };
 const TEXT = { builder: 60, drone: 80, computer: 160, sensors: 160, knows: 200 } as const;
